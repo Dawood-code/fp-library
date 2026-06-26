@@ -81,3 +81,9 @@ cork_status cork_message_checksum(const cork_message *msg, uint32_t *checksum);
 #endif
 
 #endif
+
+
+
+/* end of message.h */
+
+

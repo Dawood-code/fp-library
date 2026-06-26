@@ -1,5 +1,6 @@
 #include "cork/resource.h"
 #include "cork/buffer.h"
+#include "cork/session.h"
 #include <stdlib.h>
 #include <string.h>
 
@@ -237,10 +238,6 @@ uint32_t cork_resource_get_metadata(const cork_resource *res) {
     return res ? res->flags : 0;
 }
 
-cork_resource_id cork_resource_get_id(const cork_resource *res) {
-    return res ? res->resource_id : 0;
-}
-
 cork_session_id cork_resource_get_session(const cork_resource *res) {
     return res ? res->session_id : 0;
 }
@@ -253,9 +250,17 @@ cork_status cork_resource_decrypt_xor(cork_resource *res, uint32_t key) {
     return cork_resource_decrypt(res, key);
 }
 
+static uint32_t cork_resource_calculate_checksum(const uint8_t *data, uint32_t size) {
+    uint32_t hash = 5381;
+    for (uint32_t i = 0; i < size; i++) {
+        hash = ((hash << 5) + hash) + data[i];
+    }
+    return hash;
+}
+
 cork_status cork_resource_checksum(const cork_resource *res, uint32_t *checksum) {
     if (!res || !checksum) return CORK_ERR_INVALID;
-    *checksum = cork_calculate_checksum(res->data, res->size);
+    *checksum = cork_resource_calculate_checksum(res->data, res->size);
     return CORK_OK;
 }
 
@@ -295,3 +300,7 @@ cork_status cork_resource_zero(cork_resource *res) {
     memset(res->data, 0, res->size);
     return CORK_OK;
 }
+
+
+
+/* end of resource.c */

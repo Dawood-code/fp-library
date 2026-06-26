@@ -1,5 +1,6 @@
 #include "cork/registry.h"
 #include "cork/decoder.h"
+#include "cork/validator.h"
 #include <string.h>
 #include <stdlib.h>
 
@@ -165,7 +166,7 @@ bool cork_registry_contains(const cork_registry *reg, uint32_t type_id) {
 
 cork_status cork_registry_merge(cork_registry *reg, const cork_registry *other) {
     for (uint32_t i = 0; i < other->entry_count; i++) {
-        cork_registry_entry *e = &other->entries[i];
+        const cork_registry_entry *e = &other->entries[i];
         if (!cork_registry_contains(reg, e->type_id)) {
             cork_registry_register(reg, e->type_id, e->handler->type_name, e->handler->decoder, e->handler->encoder);
         }
@@ -201,19 +202,19 @@ bool cork_registry_has_handler(const cork_registry *reg, uint32_t type_id) {
 cork_status cork_registry_invoke_decoder(const cork_registry *reg, uint32_t type_id, cork_reader *rd, cork_message *msg) {
     cork_type_handler *h = cork_registry_lookup(reg, type_id);
     if (!h || !h->decoder) return CORK_ERR_NOT_FOUND;
-    return h->decoder(rd, msg);
+    return h->decoder(rd, msg, h->userdata);
 }
 
 cork_status cork_registry_invoke_encoder(const cork_registry *reg, uint32_t type_id, const cork_message *msg, cork_buffer *out) {
     cork_type_handler *h = cork_registry_lookup(reg, type_id);
     if (!h || !h->encoder) return CORK_ERR_NOT_FOUND;
-    return h->encoder(msg, out);
+    return h->encoder(msg, out, h->userdata);
 }
 
 cork_status cork_registry_invoke_validator(const cork_registry *reg, uint32_t type_id, const cork_field_value *fv) {
     cork_type_handler *h = cork_registry_lookup(reg, type_id);
     if (!h || !h->validator) return CORK_OK;
-    return h->validator(fv);
+    return h->validator(fv, h->userdata);
 }
 
 cork_status cork_registry_set_userdata(cork_registry *reg, uint32_t type_id, void *userdata) {
@@ -268,7 +269,7 @@ cork_status cork_registry_validate_all(const cork_registry *reg, cork_validation
             cork_field_value fv;
             memset(&fv, 0, sizeof(fv));
             fv.field_number = reg->entries[i].type_id;
-            cork_status status = h->validator(&fv);
+            cork_status status = h->validator(&fv, h->userdata);
             if (status != CORK_OK) return status;
         }
     }
@@ -309,3 +310,7 @@ cork_status cork_registry_find_by_prefix(const cork_registry *reg, const char *p
     if (count) *count = found;
     return found > 0 ? CORK_OK : CORK_ERR_NOT_FOUND;
 }
+
+
+
+/* end of registry.c */

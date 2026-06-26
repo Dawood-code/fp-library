@@ -3,6 +3,8 @@
 
 #include "cork/types.h"
 #include "cork/pool.h"
+#include "cork/buffer.h"
+#include "cork/reader.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -11,13 +13,18 @@ extern "C" {
 #define CORK_STRTAB_BUCKETS 256
 #define CORK_STRTAB_MAX_STRINGS 65536
 
-typedef struct cork_strtab_entry {
+typedef struct cork_strtab_entry cork_strtab_entry;
+
+struct cork_strtab_entry {
     uint32_t hash;
     uint32_t length;
     const char *str;
     uint32_t ref_count;
+    cork_pool_marker marker;
     struct cork_strtab_entry *next;
-} cork_strtab_entry;
+};
+
+typedef cork_status (*cork_strtab_foreach_fn)(const cork_strtab_entry *entry, void *userdata);
 
 typedef struct cork_string_table {
     cork_strtab_entry *buckets[CORK_STRTAB_BUCKETS];
@@ -54,3 +61,7 @@ const char *cork_string_table_find_prefix(const cork_string_table *tab, const ch
 #endif
 
 #endif
+
+
+
+/* end of string_table.h */

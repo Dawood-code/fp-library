@@ -1,5 +1,6 @@
 #include "cork/path.h"
 #include "cork/encoder.h"
+#include "cork/compat.h"
 #include <stdlib.h>
 #include <string.h>
 #include <stdio.h>
@@ -263,3 +264,7 @@ cork_status cork_path_remove_last(cork_path *path) {
     path->segment_count--;
     return CORK_OK;
 }
+
+
+
+/* end of path.c */

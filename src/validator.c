@@ -1,4 +1,6 @@
 #include "cork/validator.h"
+#include "cork/compat.h"
+#include "cork/decoder.h"
 #include <stdlib.h>
 #include <string.h>
 #include <stdio.h>
@@ -165,7 +167,7 @@ cork_status cork_validator_validate_packed(const cork_validation_context *ctx, c
         count++;
     }
     if (count > CORK_MAX_FIELDS) {
-        cork_validator_add_error((cork_validation_context *)ctx, CORK_VAL_WARN, field_number, "Large packed array: %u elements", count);
+        cork_validator_add_error((cork_validation_context *)ctx, CORK_VAL_WARNING, field_number, "Large packed array: %u elements", count);
     }
     return CORK_OK;
 }
@@ -200,7 +202,7 @@ cork_status cork_validator_validate_constraint_set(const cork_validation_context
 const char *cork_validator_format_error(const cork_validation_error *err, char *buf, uint32_t len) {
     const char *severity = "INFO";
     switch (err->severity) {
-        case CORK_VAL_WARN: severity = "WARN"; break;
+        case CORK_VAL_WARNING: severity = "WARN"; break;
         case CORK_VAL_ERROR: severity = "ERROR"; break;
         case CORK_VAL_FATAL: severity = "FATAL"; break;
         default: break;
@@ -239,12 +241,14 @@ cork_status cork_validator_validate_message_deep(const cork_validation_context *
             cork_validation_context sub_ctx;
             cork_validator_init(&sub_ctx, ctx->schema);
             cork_message sub_msg;
-            cork_message_init(&sub_msg);
+            cork_buffer sub_pool;
+            cork_buffer_init(&sub_pool);
+            cork_message_init(&sub_msg, &sub_pool);
             cork_decoder_state state;
-            cork_decoder_state_reset(&state, ctx->schema, &sub_msg, NULL);
+            cork_decoder_state_reset(&state, ctx->schema, &sub_msg, &sub_pool);
             cork_reader rd;
             cork_reader_init(&rd, msg->fields[i].value.bytes.data, msg->fields[i].value.bytes.data_len);
-            status = cork_decoder_decode_message(&rd, &state);
+            status = cork_decoder_decode_field(&rd, &state);
             if (status == CORK_OK) {
                 status = cork_validator_validate_message_deep(&sub_ctx, &sub_msg);
             }
@@ -253,3 +257,7 @@ cork_status cork_validator_validate_message_deep(const cork_validation_context *
     }
     return status;
 }
+
+
+
+/* end of validator.c */

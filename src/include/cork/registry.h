@@ -12,9 +12,12 @@ extern "C" {
 #define CORK_REGISTRY_MAX_TYPES 256
 #define CORK_REGISTRY_MAX_HANDLERS 128
 
-typedef cork_status (*cork_field_handler_fn)(cork_reader *rd, cork_message *msg, uint32_t field_number, void *userdata);
-typedef cork_status (*cork_encoder_fn)(const cork_field_value *fv, cork_buffer *out, void *userdata);
+typedef struct cork_type_handler cork_type_handler;
+
+typedef cork_status (*cork_field_handler_fn)(cork_reader *rd, cork_message *msg, void *userdata);
+typedef cork_status (*cork_encoder_fn)(const cork_message *msg, cork_buffer *out, void *userdata);
 typedef cork_status (*cork_validator_fn)(const cork_field_value *fv, void *userdata);
+typedef cork_status (*cork_registry_foreach_fn)(uint32_t type_id, cork_type_handler *handler, void *userdata);
 
 typedef struct cork_type_handler {
     uint32_t type_id;
@@ -70,3 +73,7 @@ cork_status cork_registry_type_name(const cork_registry *reg, uint32_t type_id, 
 #endif
 
 #endif
+
+
+
+/* end of registry.h */

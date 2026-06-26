@@ -22,6 +22,10 @@ typedef struct cork_context {
     uint32_t total_errors;
     cork_message *last_message;
     bool owns_sessions;
+    cork_session_id next_session_id;
+    cork_schema schema_storage;
+    cork_status last_error;
+    void *userdata;
 } cork_context;
 
 cork_status cork_context_init(cork_context *ctx);
@@ -56,3 +60,9 @@ cork_status cork_context_last_error(const cork_context *ctx);
 #endif
 
 #endif
+
+
+
+/* end of context.h */
+
+

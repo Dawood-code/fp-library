@@ -73,3 +73,7 @@ cork_status cork_session_rollback_to_savepoint(cork_session *session, const char
 
 #endif
 cork_status cork_session_get_resource(const cork_session *session, cork_resource_id rid, cork_resource **out);
+
+
+
+/* end of session.h */

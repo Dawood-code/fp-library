@@ -217,7 +217,7 @@ cork_status cork_string_table_load(cork_string_table *tab, cork_reader *rd) {
         uint64_t len;
         status = cork_reader_read_varint(rd, &len);
         if (status != CORK_OK) return status;
-        const char *str = (const char *)cork_reader_current(rd);
+        const char *str = (const char *)cork_reader_current_ptr(rd);
         cork_reader_skip(rd, (uint32_t)len);
         uint64_t rc;
         cork_reader_read_varint(rd, &rc);
@@ -242,3 +242,7 @@ const char *cork_string_table_find_prefix(const cork_string_table *tab, const ch
     }
     return NULL;
 }
+
+
+
+/* end of string_table.c */

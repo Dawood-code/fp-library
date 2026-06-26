@@ -62,3 +62,7 @@ cork_status cork_serializer_flush(cork_serializer *ser);
 #endif
 
 #endif
+
+
+
+/* end of serializer.h */

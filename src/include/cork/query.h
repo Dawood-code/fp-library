@@ -81,3 +81,7 @@ cork_status cork_query_bind_field(cork_query *q, uint32_t field_number);
 #endif
 
 #endif
+
+
+
+/* end of query.h */

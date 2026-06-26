@@ -7,7 +7,7 @@
 extern "C" {
 #endif
 
-typedef struct {
+typedef struct cork_reader {
     const uint8_t *data;
     uint32_t size;
     uint32_t offset;
@@ -38,9 +38,14 @@ uint32_t cork_reader_tell(const cork_reader *rd);
 cork_status cork_reader_seek(cork_reader *rd, uint32_t offset);
 cork_status cork_reader_align(cork_reader *rd, uint32_t alignment);
 void cork_reader_rewind(cork_reader *rd);
+const uint8_t *cork_reader_current_ptr(const cork_reader *rd);
 
 #ifdef __cplusplus
 }
 #endif
 
 #endif
+
+
+
+/* end of reader.h */

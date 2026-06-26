@@ -1,4 +1,5 @@
 #include "cork/stream.h"
+#include "cork/compat.h"
 #include <string.h>
 
 cork_status cork_stream_init(cork_stream *st, const void *data, uint32_t size) {
@@ -258,3 +259,7 @@ cork_status cork_stream_write_to(cork_stream *st, cork_writer *wr) {
     }
     return CORK_OK;
 }
+
+
+
+/* end of stream.c */

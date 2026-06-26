@@ -2,6 +2,8 @@
 #define CORK_STREAM_H
 
 #include "cork/types.h"
+#include "cork/buffer.h"
+#include "cork/writer.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -61,3 +63,7 @@ cork_status cork_stream_write_to(cork_stream *st, cork_writer *wr);
 #endif
 
 #endif
+
+
+
+/* end of stream.h */

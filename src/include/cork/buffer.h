@@ -77,3 +77,9 @@ cork_status cork_buffer_printf(cork_buffer *buf, const char *fmt, ...);
 #endif
 
 #endif
+
+
+
+/* end of buffer.h */
+
+

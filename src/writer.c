@@ -228,20 +228,6 @@ cork_status cork_writer_write_sfixed64(cork_writer *wr, uint32_t field_number, i
     return cork_writer_write_fixed64(wr, field_number, tmp);
 }
 
-static const cork_writer_ops default_writer_ops = {
-    cork_writer_write_tag,
-    cork_writer_write_varint,
-    cork_writer_write_fixed32,
-    cork_writer_write_fixed64,
-    cork_writer_write_bytes,
-    cork_writer_write_message_begin,
-    cork_writer_write_message_end
-};
-
-void cork_writer_set_ops(cork_writer *wr, const cork_writer_ops *ops) {
-    (void)wr; (void)ops;
-}
-
 cork_status cork_writer_write_null(cork_writer *wr) {
     (void)wr;
     return CORK_OK;
@@ -273,3 +259,7 @@ cork_status cork_writer_end_length_delimited(cork_writer *wr) {
     wr->depth--;
     return CORK_OK;
 }
+
+
+
+/* end of writer.c */

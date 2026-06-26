@@ -1,4 +1,5 @@
 #include "cork/ast.h"
+#include "cork/compat.h"
 #include "cork/decoder.h"
 #include "cork/encoder.h"
 #include <stdlib.h>
@@ -324,3 +325,10 @@ cork_ast_node *cork_ast_root(const cork_ast *ast) {
 bool cork_ast_is_empty(const cork_ast *ast) {
     return !ast || !ast->root || ast->root->child_count == 0;
 }
+
+
+
+/* end of ast.c */
+
+
+/* eof */

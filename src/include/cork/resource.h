@@ -2,6 +2,7 @@
 #define CORK_RESOURCE_H
 
 #include "cork/types.h"
+#include "cork/buffer.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -18,6 +19,8 @@ typedef struct cork_resource {
     cork_resource_id resource_id;
     cork_session_id owner_id;
     bool shared;
+    uint32_t lock_count;
+    cork_session_id session_id;
 } cork_resource;
 
 cork_status cork_resource_create(cork_resource **out, uint32_t res_type, const void *data, uint32_t size);
@@ -71,3 +74,7 @@ cork_status cork_resource_zero(cork_resource *res);
 cork_status cork_resource_clone(const cork_resource *src, cork_resource **dst);
 cork_status cork_resource_move(cork_resource *dst, cork_resource *src);
 bool cork_resource_equals(const cork_resource *a, const cork_resource *b);
+
+
+
+/* end of resource.h */

@@ -1,4 +1,5 @@
 #include "cork/query.h"
+#include "cork/compat.h"
 #include <stdlib.h>
 #include <string.h>
 #include <stdio.h>
@@ -274,3 +275,7 @@ cork_status cork_query_result_add(cork_query_result *result, const cork_ast_node
     result->count++;
     return CORK_OK;
 }
+
+
+
+/* end of query.c */

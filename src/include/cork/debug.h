@@ -85,3 +85,9 @@ cork_status cork_debug_set_log_fn(cork_debug_context *ctx, void (*log_fn)(cork_l
 void cork_debug_set_enabled(cork_debug_context *ctx, bool enabled);
 bool cork_debug_is_enabled(const cork_debug_context *ctx);
 uint32_t cork_debug_log_count(const cork_debug_context *ctx);
+
+
+
+/* end of debug.h */
+
+

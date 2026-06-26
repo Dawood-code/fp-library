@@ -194,14 +194,6 @@ void *cork_context_get_userdata(const cork_context *ctx) {
     return ctx->userdata;
 }
 
-cork_session *cork_context_find_session(const cork_context *ctx, cork_session_id sid) {
-    for (uint32_t i = 0; i < ctx->session_count; i++) {
-        if (ctx->sessions[i] && ctx->sessions[i]->session_id == sid)
-            return ctx->sessions[i];
-    }
-    return NULL;
-}
-
 bool cork_context_has_session(const cork_context *ctx, cork_session_id sid) {
     return cork_context_find_session(ctx, sid) != NULL;
 }
@@ -254,34 +246,9 @@ cork_status cork_context_last_error(const cork_context *ctx) {
     return ctx->last_error;
 }
 
-cork_status cork_context_process_payload(cork_context *ctx, cork_payload_type type, const void *data, uint32_t len) {
-    cork_session session;
-    cork_status status = cork_session_create(&session, ctx->next_session_id);
-    if (status != CORK_OK) return status;
-    ctx->next_session_id++;
-    cork_reader rd;
-    cork_reader_init(&rd, data, len);
-    status = cork_session_deserialize(&session, &rd);
-    if (status == CORK_OK) {
-        ctx->total_messages++;
-        ctx->last_message = session.last_message;
-    } else {
-        ctx->total_errors++;
-    }
-    cork_context_register_session(ctx, session);
-    return status;
-}
-
-cork_status cork_context_register_session(cork_context *ctx, cork_session *session) {
-    if (ctx->session_count >= 32) return CORK_ERR_OVERFLOW;
-    ctx->sessions[ctx->session_count] = session;
-    ctx->session_count++;
-    return CORK_OK;
-}
-
 cork_status cork_context_begin_transaction(cork_context *ctx) {
     cork_session *s = cork_context_find_session(ctx, ctx->next_session_id - 1);
-    if (s) return cork_session_begin_transaction(s);
+    if (s) return cork_session_begin_transaction(s, ctx->next_session_id);
     return CORK_ERR_NOT_FOUND;
 }
 
@@ -315,27 +282,6 @@ bool cork_context_has_errors(const cork_context *ctx) {
     return ctx->total_errors > 0;
 }
 
-cork_status cork_context_create(cork_context *ctx) {
-    memset(ctx, 0, sizeof(*ctx));
-    cork_buffer_init(&ctx->work_buf);
-    cork_buffer_init(&ctx->message_buf);
-    cork_schema_init(&ctx->schema_storage);
-    ctx->schema = &ctx->schema_storage;
-    ctx->next_session_id = 1;
-    ctx->total_messages = 0;
-    ctx->total_errors = 0;
-    ctx->last_error = CORK_OK;
-    ctx->userdata = NULL;
-    return CORK_OK;
-}
-
-void cork_context_destroy(cork_context *ctx) {
-    cork_context_clear_sessions(ctx);
-    cork_buffer_destroy(&ctx->work_buf);
-    cork_buffer_destroy(&ctx->message_buf);
-    cork_schema_destroy(&ctx->schema_storage);
-}
-
 cork_status cork_context_set_error(cork_context *ctx, cork_status error) {
     ctx->last_error = error;
     if (error != CORK_OK) ctx->total_errors++;
@@ -348,9 +294,13 @@ cork_status cork_context_process_message_raw(cork_context *ctx, const void *data
 
 cork_status cork_context_process_list(cork_context *ctx, cork_message *msgs, uint32_t count) {
     for (uint32_t i = 0; i < count; i++) {
-        cork_encode_message(&msgs[i], &ctx->message_buf);
+        cork_encode_message(&msgs[i], ctx->message_buf);
     }
-    cork_status status = cork_context_process_frames(ctx, ctx->message_buf.data, ctx->message_buf.offset, NULL);
-    cork_buffer_clear(&ctx->message_buf);
+    cork_status status = cork_context_process_frames(ctx, ctx->message_buf->data, ctx->message_buf->offset, NULL);
+    cork_buffer_clear(ctx->message_buf);
     return status;
 }
+
+
+
+/* end of context.c */

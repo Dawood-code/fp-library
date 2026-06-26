@@ -24,6 +24,7 @@ typedef struct cork_pool {
     uint32_t total_allocated;
     uint32_t total_used;
     uint32_t alignment;
+    uint32_t block_size;
 } cork_pool;
 
 typedef struct cork_pool_marker {
@@ -59,3 +60,9 @@ void cork_pool_rewind_all(cork_pool *pool);
 #endif
 
 #endif
+
+
+
+/* end of pool.h */
+
+

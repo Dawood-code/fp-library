@@ -290,3 +290,7 @@ cork_status cork_decoder_state_reset(cork_decoder_state *state, const cork_schem
     state->pool = pool;
     return CORK_OK;
 }
+
+
+
+/* end of decoder.c */

@@ -89,7 +89,8 @@ cork_status cork_encode_int32(cork_buffer *out, uint32_t field_number, int32_t v
 }
 
 cork_status cork_encode_uint32(cork_buffer *out, uint32_t field_number, uint32_t value) {
-    return cork_writer_write_varint(NULL, field_number, value);
+    (void)field_number;
+    return cork_buffer_write_varint(out, value);
 }
 
 cork_status cork_encode_int64(cork_buffer *out, uint32_t field_number, int64_t value) {
@@ -287,3 +288,7 @@ cork_status cork_encode_empty(cork_buffer *out, uint32_t field_number) {
     cork_status status = cork_encode_field_raw(out, field_number, CORK_WIRE_LENGTH, "", 0);
     return status;
 }
+
+
+
+/* end of encoder.c */

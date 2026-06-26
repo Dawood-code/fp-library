@@ -373,3 +373,7 @@ uint32_t cork_compat_strreplace(char *buf, uint32_t buf_len, const char *str, co
     (void)buf; (void)buf_len; (void)str; (void)old; (void)new_str;
     return 0;
 }
+
+
+
+/* end of compat.c */

@@ -1,5 +1,6 @@
 #include "cork/serializer.h"
 #include "cork/encoder.h"
+#include "cork/compat.h"
 #include <string.h>
 #include <stdio.h>
 
@@ -273,9 +274,13 @@ cork_status cork_serialize_json_message(cork_serializer *ser, const cork_message
         cork_buffer_write_string(ser->output, buf);
         if (msg->fields[i].field_type == CORK_FIELD_MESSAGE) {
             cork_message sub_msg;
-            cork_message_init(&sub_msg);
+            cork_buffer sub_pool;
+            cork_buffer_init(&sub_pool);
+            cork_message_init(&sub_msg, &sub_pool);
             cork_buffer_write_byte(ser->output, '{');
             cork_buffer_write_byte(ser->output, '}');
+            cork_message_destroy(&sub_msg);
+            cork_buffer_destroy(&sub_pool);
         } else {
             cork_serialize_json_value(ser, &msg->fields[i]);
         }
@@ -342,3 +347,7 @@ cork_status cork_serializer_flush(cork_serializer *ser) {
     (void)ser;
     return CORK_OK;
 }
+
+
+
+/* end of serializer.c */

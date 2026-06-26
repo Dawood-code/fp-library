@@ -214,20 +214,18 @@ cork_status cork_ast_iter_skip_subtree(cork_ast_iterator *it) {
 }
 
 cork_status cork_ast_iter_init_preorder(cork_ast_iterator *it, const cork_ast_node *root) {
-    cork_ast_iter_init(it, root);
-    it->order = CORK_ITER_PREORDER;
+    cork_ast_iter_init(it, root, CORK_ITER_PREORDER);
     return CORK_OK;
 }
 
 cork_status cork_ast_iter_init_postorder(cork_ast_iterator *it, const cork_ast_node *root) {
-    cork_ast_iter_init(it, root);
-    it->order = CORK_ITER_POSTORDER;
+    cork_ast_iter_init(it, root, CORK_ITER_POSTORDER);
     uint32_t count = 0;
     const cork_ast_node *node = root;
     while (node) {
         while (node->child_count > 0) node = node->children[0];
-        it->state.stack[count++] = (cork_iter_frame){node, 0};
-        if (count >= CORK_ITER_MAX_DEPTH) break;
+        it->state.stack[count++] = (uint32_t)(uintptr_t)node;
+        if (count >= CORK_ITERATOR_MAX_DEPTH) break;
         if (node->parent && node->parent->child_count > 1) {
             for (uint32_t i = 0; i < node->parent->child_count; i++) {
                 if (node->parent->children[i] == node && i + 1 < node->parent->child_count) {
@@ -245,16 +243,16 @@ cork_status cork_ast_iter_init_postorder(cork_ast_iterator *it, const cork_ast_n
 }
 
 void cork_ast_iter_push_state(cork_ast_iterator *it) {
-    if (it->state_depth < CORK_ITER_MAX_DEPTH) {
-        it->state_stack[it->state_depth] = it->state;
-        it->state_depth++;
+    if (it->state.stack_depth < CORK_ITERATOR_MAX_DEPTH) {
+        it->state.stack[it->state.stack_depth] = it->state.current_index;
+        it->state.stack_depth++;
     }
 }
 
 void cork_ast_iter_pop_state(cork_ast_iterator *it) {
-    if (it->state_depth > 0) {
-        it->state_depth--;
-        it->state = it->state_stack[it->state_depth];
+    if (it->state.stack_depth > 0) {
+        it->state.stack_depth--;
+        it->state.current_index = it->state.stack[it->state.stack_depth];
     }
 }
 
@@ -281,3 +279,7 @@ cork_status cork_ast_iter_next_sibling(cork_ast_iterator *it) {
     }
     return CORK_ERR_NOT_FOUND;
 }
+
+
+
+/* end of iterator.c */

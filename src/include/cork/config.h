@@ -2,6 +2,8 @@
 #define CORK_CONFIG_H
 
 #include "cork/types.h"
+#include "cork/buffer.h"
+#include "cork/reader.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -64,3 +66,9 @@ cork_option *cork_config_find(cork_config *cfg, const char *name);
 #endif
 
 #endif
+
+
+
+/* end of config.h */
+
+

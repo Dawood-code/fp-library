@@ -1,4 +1,5 @@
 #include "cork/debug.h"
+#include "cork/compat.h"
 #include <string.h>
 #include <stdlib.h>
 #include <stdio.h>
@@ -283,3 +284,7 @@ bool cork_debug_is_enabled(const cork_debug_context *ctx) {
 uint32_t cork_debug_log_count(const cork_debug_context *ctx) {
     return ctx ? ctx->trace_count : 0;
 }
+
+
+
+/* end of debug.c */

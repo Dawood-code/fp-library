@@ -1,6 +1,9 @@
 #include "cork/buffer.h"
+#include "cork/compat.h"
 #include <stdlib.h>
 #include <string.h>
+#include <stdio.h>
+#include <stdarg.h>
 
 void cork_buffer_init(cork_buffer *buf) {
     buf->data = NULL;
@@ -265,12 +268,6 @@ void cork_buffer_trim(cork_buffer *buf, uint32_t new_size) {
     if (new_size < buf->offset) buf->offset = new_size;
 }
 
-cork_status cork_buffer_fill(cork_buffer *buf, uint8_t byte, uint32_t count) {
-    for (uint32_t i = 0; i < count; i++) {
-        cork_buffer_write_byte(buf, byte);
-    }
-    return CORK_OK;
-}
 
 cork_status cork_buffer_append_buffer(cork_buffer *buf, const cork_buffer *other) {
     return cork_buffer_write_bytes(buf, other->data, other->offset);
@@ -291,21 +288,6 @@ cork_status cork_buffer_prepend(cork_buffer *buf, const void *data, uint32_t len
     return CORK_OK;
 }
 
-cork_status cork_buffer_insert(cork_buffer *buf, uint32_t pos, const void *data, uint32_t len) {
-    if (pos > buf->offset) return CORK_ERR_BOUNDS;
-    if (buf->offset + len > buf->capacity) {
-        uint32_t new_cap = buf->capacity;
-        while (new_cap < buf->offset + len) new_cap = new_cap ? new_cap * 2 : 64;
-        uint8_t *new_data = (uint8_t *)realloc(buf->data, new_cap);
-        if (!new_data) return CORK_ERR_NOMEM;
-        buf->data = new_data;
-        buf->capacity = new_cap;
-    }
-    memmove(buf->data + pos + len, buf->data + pos, buf->offset - pos);
-    memcpy(buf->data + pos, data, len);
-    buf->offset += len;
-    return CORK_OK;
-}
 
 cork_status cork_buffer_erase(cork_buffer *buf, uint32_t pos, uint32_t len) {
     if (pos + len > buf->offset) return CORK_ERR_BOUNDS;
@@ -398,18 +380,7 @@ cork_status cork_buffer_printf(cork_buffer *buf, const char *fmt, ...) {
     return cork_buffer_write_bytes(buf, tmp, (uint32_t)(n < 512 ? n : 511));
 }
 
-cork_status cork_buffer_write_uint64_be(cork_buffer *buf, uint64_t val) {
-    uint8_t bytes[8];
-    for (int i = 7; i >= 0; i--) { bytes[i] = (uint8_t)(val & 0xFF); val >>= 8; }
-    return cork_buffer_write_bytes(buf, bytes, 8);
-}
 
-cork_status cork_buffer_printf(cork_buffer *buf, const char *fmt, ...) {
-    char tmp[512];
-    va_list ap;
-    va_start(ap, fmt);
-    int n = vsnprintf(tmp, sizeof(tmp), fmt, ap);
-    va_end(ap);
-    if (n < 0) return CORK_ERR_INVALID;
-    return cork_buffer_write_bytes(buf, tmp, (uint32_t)(n < 512 ? n : 511));
-}
+
+/* end of buffer.c */
+/* eof */

@@ -3,6 +3,7 @@
 
 #include "cork/types.h"
 #include "cork/buffer.h"
+#include "cork/schema.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -60,3 +61,7 @@ cork_status cork_writer_write_raw_fixed64(cork_writer *wr, uint64_t value);
 #endif
 
 #endif
+
+
+
+/* end of writer.h */

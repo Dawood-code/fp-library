@@ -1,4 +1,5 @@
 #include "cork/session.h"
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -364,3 +365,7 @@ cork_status cork_session_get_resource(const cork_session *session, cork_resource
     return CORK_OK;
 }
 
+
+
+
+/* end of session.c */

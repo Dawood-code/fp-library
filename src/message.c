@@ -322,3 +322,7 @@ cork_status cork_message_validate(const cork_message *msg) {
 bool cork_message_is_empty(const cork_message *msg) {
     return !msg || msg->field_count == 0;
 }
+
+
+
+/* end of message.c */

@@ -176,7 +176,7 @@ cork_status cork_config_deserialize(cork_config *cfg, cork_reader *rd) {
     for (uint64_t i = 0; i < count; i++) {
         uint64_t name_len;
         cork_reader_read_varint(rd, &name_len);
-        const char *name = (const char *)cork_reader_current(rd);
+        const char *name = (const char *)cork_reader_current_ptr(rd);
         cork_reader_skip(rd, (uint32_t)name_len);
         char name_buf[128];
         uint32_t cpylen = name_len < 127 ? (uint32_t)name_len : 127;
@@ -193,7 +193,7 @@ cork_status cork_config_deserialize(cork_config *cfg, cork_reader *rd) {
             if (isset) { uint64_t v; cork_reader_read_varint(rd, &v); cork_config_set_bool(cfg, name_buf, v != 0); }
         } else if (type == CORK_OPT_STRING) {
             cork_config_register_string(cfg, name_buf, "");
-            if (isset) { uint64_t sl; cork_reader_read_varint(rd, &sl); cork_config_set_string(cfg, name_buf, (const char *)cork_reader_current(rd)); cork_reader_skip(rd, (uint32_t)sl); }
+            if (isset) { uint64_t sl; cork_reader_read_varint(rd, &sl); cork_config_set_string(cfg, name_buf, (const char *)cork_reader_current_ptr(rd)); cork_reader_skip(rd, (uint32_t)sl); }
         } else if (type == CORK_OPT_FLOAT) {
             cork_config_register_float(cfg, name_buf, 0, 0, 0);
         }
@@ -279,3 +279,7 @@ bool cork_config_is_set(const cork_config *cfg, const char *name) {
     cork_option *opt = cork_config_find((cork_config *)cfg, name);
     return opt && opt->is_set;
 }
+
+
+
+/* end of config.c */

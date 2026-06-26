@@ -44,3 +44,9 @@ cork_status cork_decoder_state_reset(cork_decoder_state *state, const cork_schem
 #endif
 
 #endif
+
+
+
+/* end of decoder.h */
+
+

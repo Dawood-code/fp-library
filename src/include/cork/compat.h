@@ -68,6 +68,8 @@ char *cork_compat_strlcpy(char *dst, const char *src, uint32_t n);
 char *cork_compat_strlcat(char *dst, const char *src, uint32_t n);
 int cork_compat_snprintf(char *buf, uint32_t n, const char *fmt, ...);
 int cork_compat_vsnprintf(char *buf, uint32_t n, const char *fmt, va_list ap);
+#define cork_snprintf cork_compat_snprintf
+#define cork_vsnprintf cork_compat_vsnprintf
 uint32_t cork_compat_utf8_decode(const uint8_t *input, uint32_t *codepoint);
 uint32_t cork_compat_utf8_encode(uint32_t codepoint, uint8_t *output);
 uint32_t cork_compat_base64_encode(const uint8_t *input, uint32_t input_len, char *output, uint32_t output_len);
@@ -86,3 +88,9 @@ uint32_t cork_compat_escape_html(const char *input, uint32_t input_len, char *ou
 #endif
 
 #endif
+
+
+
+/* end of compat.h */
+
+
