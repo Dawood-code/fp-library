@@ -103,7 +103,7 @@ cork_status cork_resource_reset(cork_resource *res) {
     return CORK_OK;
 }
 
-uint32_t cork_resource_type(const cork_resource *res) {
+uint32_t cork_resource_get_type_code(const cork_resource *res) {
     return res ? res->res_type : 0;
 }
 

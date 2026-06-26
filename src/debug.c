@@ -7,7 +7,7 @@
 
 cork_status cork_debug_init(cork_debug_context *ctx) {
     memset(ctx, 0, sizeof(*ctx));
-    ctx->log_level = CORK_LOG_WARN;
+    ctx->level = CORK_LOG_WARN;
     ctx->trace_capacity = CORK_DEBUG_MAX_TRACE;
     ctx->enabled = true;
     ctx->trace_enabled = false;
@@ -16,7 +16,7 @@ cork_status cork_debug_init(cork_debug_context *ctx) {
 }
 
 void cork_debug_set_level(cork_debug_context *ctx, cork_log_level level) {
-    ctx->log_level = level;
+    ctx->level = level;
 }
 
 static const char *cork_log_level_name(cork_log_level level) {
@@ -31,7 +31,7 @@ static const char *cork_log_level_name(cork_log_level level) {
 }
 
 void cork_debug_log(cork_debug_context *ctx, cork_log_level level, const char *file, uint32_t line, const char *func, const char *fmt, ...) {
-    if (!ctx->enabled || level > ctx->log_level) return;
+    if (!ctx->enabled || level > ctx->level) return;
 
     if (ctx->trace_count < ctx->trace_capacity) {
         cork_trace_entry *entry = &ctx->trace[ctx->trace_count];
@@ -192,10 +192,6 @@ uint32_t cork_debug_warning_count(const cork_debug_context *ctx) {
     return ctx->warnings;
 }
 
-void cork_debug_set_level(cork_debug_context *ctx, cork_log_level level) {
-    ctx->level = level;
-}
-
 cork_log_level cork_debug_get_level(const cork_debug_context *ctx) {
     return ctx->level;
 }
@@ -251,14 +247,13 @@ void cork_debug_inc_warnings(cork_debug_context *ctx) {
     ctx->warnings++;
 }
 
-const char *cork_debug_level_name(cork_log_level level) {
-    switch (level) {
+const char *cork_debug_level_name(cork_log_level lvl) {
+    switch (lvl) {
         case CORK_LOG_TRACE: return "TRACE";
         case CORK_LOG_DEBUG: return "DEBUG";
         case CORK_LOG_INFO: return "INFO";
         case CORK_LOG_WARN: return "WARN";
         case CORK_LOG_ERROR: return "ERROR";
-        case CORK_LOG_FATAL: return "FATAL";
         default: return "UNKNOWN";
     }
 }

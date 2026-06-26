@@ -7,6 +7,8 @@
 extern "C" {
 #endif
 
+typedef struct cork_message cork_message;
+
 typedef struct cork_field_def {
     uint32_t field_number;
     uint32_t field_type;

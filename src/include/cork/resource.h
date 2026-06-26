@@ -7,6 +7,8 @@
 extern "C" {
 #endif
 
+typedef struct cork_session cork_session;
+
 typedef struct cork_resource {
     uint32_t res_type;
     uint32_t size;
@@ -28,7 +30,7 @@ cork_status cork_resource_serialize(const cork_resource *res, cork_buffer *buf);
 const uint8_t *cork_resource_data(const cork_resource *res);
 
 cork_status cork_resource_reset(cork_resource *res);
-uint32_t cork_resource_type(const cork_resource *res);
+uint32_t cork_resource_get_type_code(const cork_resource *res);
 uint32_t cork_resource_size(const cork_resource *res);
 uint32_t cork_resource_refcount(const cork_resource *res);
 bool cork_resource_is_shared(const cork_resource *res);

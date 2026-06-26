@@ -211,27 +211,6 @@ cork_status cork_reader_read_tag(cork_reader *rd, uint32_t *field_number, uint32
     return CORK_OK;
 }
 
-cork_status cork_reader_skip_field(cork_reader *rd, uint32_t wire_type) {
-    switch (wire_type) {
-        case CORK_WIRE_VARINT: {
-            uint64_t tmp;
-            return cork_reader_read_varint(rd, &tmp);
-        }
-        case CORK_WIRE_FIXED64:
-            return cork_reader_skip(rd, 8);
-        case CORK_WIRE_LENGTH: {
-            uint64_t len;
-            cork_status status = cork_reader_read_varint(rd, &len);
-            if (status != CORK_OK) return status;
-            return cork_reader_skip(rd, (uint32_t)len);
-        }
-        case CORK_WIRE_FIXED32:
-            return cork_reader_skip(rd, 4);
-        default:
-            return CORK_ERR_INVALID;
-    }
-}
-
 cork_status cork_reader_read_int32(cork_reader *rd, int32_t *value) {
     uint64_t raw;
     cork_status status = cork_reader_read_varint(rd, &raw);
@@ -275,41 +254,6 @@ cork_status cork_reader_read_double(cork_reader *rd, double *value) {
     if (rd->offset + 8 > rd->size) return CORK_ERR_TRUNCATED;
     memcpy(value, rd->data + rd->offset, 8);
     rd->offset += 8;
-    return CORK_OK;
-}
-
-const void *cork_reader_read_bytes(cork_reader *rd, uint32_t len) {
-    if (rd->offset + len > rd->size) return NULL;
-    const void *ptr = rd->data + rd->offset;
-    rd->offset += len;
-    return ptr;
-}
-
-cork_status cork_reader_read_string(cork_reader *rd, const char **str, uint32_t *len) {
-    uint64_t str_len;
-    cork_status status = cork_reader_read_varint(rd, &str_len);
-    if (status != CORK_OK) return status;
-    if (rd->offset + (uint32_t)str_len > rd->size) return CORK_ERR_TRUNCATED;
-    *str = (const char *)(rd->data + rd->offset);
-    *len = (uint32_t)str_len;
-    rd->offset += (uint32_t)str_len;
-    return CORK_OK;
-}
-
-cork_reader cork_reader_slice(const cork_reader *rd, uint32_t len) {
-    cork_reader sub;
-    sub.data = rd->data + rd->offset;
-    sub.size = len;
-    sub.offset = 0;
-    sub.flags = 0;
-    return sub;
-}
-
-cork_status cork_reader_read_fixed32(cork_reader *rd, uint32_t *value) {
-    float f;
-    cork_status status = cork_reader_read_float(rd, &f);
-    if (status != CORK_OK) return status;
-    memcpy(value, &f, 4);
     return CORK_OK;
 }
 

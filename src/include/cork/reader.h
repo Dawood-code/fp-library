@@ -38,22 +38,6 @@ uint32_t cork_reader_tell(const cork_reader *rd);
 cork_status cork_reader_seek(cork_reader *rd, uint32_t offset);
 cork_status cork_reader_align(cork_reader *rd, uint32_t alignment);
 void cork_reader_rewind(cork_reader *rd);
-cork_status cork_reader_read_tag(cork_reader *rd, uint32_t *field_number, uint32_t *wire_type);
-cork_status cork_reader_skip_field(cork_reader *rd, uint32_t wire_type);
-cork_status cork_reader_read_int32(cork_reader *rd, int32_t *value);
-cork_status cork_reader_read_uint32(cork_reader *rd, uint32_t *value);
-cork_status cork_reader_read_int64(cork_reader *rd, int64_t *value);
-cork_status cork_reader_read_bool(cork_reader *rd, bool *value);
-cork_status cork_reader_read_float(cork_reader *rd, float *value);
-cork_status cork_reader_read_double(cork_reader *rd, double *value);
-const void *cork_reader_read_bytes(cork_reader *rd, uint32_t len);
-cork_status cork_reader_read_string(cork_reader *rd, const char **str, uint32_t *len);
-cork_reader cork_reader_slice(const cork_reader *rd, uint32_t len);
-cork_status cork_reader_read_fixed32(cork_reader *rd, uint32_t *value);
-cork_status cork_reader_read_fixed64(cork_reader *rd, uint64_t *value);
-cork_status cork_reader_read_uint16(cork_reader *rd, uint16_t *value);
-cork_status cork_reader_read_uint64(cork_reader *rd, uint64_t *value);
-const uint8_t *cork_reader_current_ptr(const cork_reader *rd);
 
 #ifdef __cplusplus
 }
