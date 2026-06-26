@@ -79,9 +79,11 @@ cork_status cork_decoder_decode_length_delimited(cork_reader *rd, cork_decoder_s
 cork_status cork_decoder_decode_nested(cork_reader *rd, cork_decoder_state *state, uint32_t field_number) {
     (void)field_number;
 
+    if (rd->size > state->remaining) return CORK_ERR_TRUNCATED;
+
     cork_reader sub;
     sub.data = rd->data;
-    sub.size = state->remaining;
+    sub.size = rd->size;
     sub.offset = 0;
 
     cork_message *nested_msg = state->output;
@@ -89,6 +91,8 @@ cork_status cork_decoder_decode_nested(cork_reader *rd, cork_decoder_state *stat
 }
 
 cork_status cork_decoder_decode_primitive(cork_reader *rd, cork_decoder_state *state, uint32_t field_number, uint32_t wire_type) {
+    if (cork_reader_remaining(rd) < 1) return CORK_ERR_TRUNCATED;
+
     cork_field_value *fv = cork_message_add_field(state->output);
     if (!fv) return CORK_ERR_NOMEM;
     fv->field_number = field_number;
@@ -159,6 +163,7 @@ cork_status cork_decoder_decode_resource_ref(cork_reader *rd, cork_decoder_state
 }
 
 cork_status cork_decoder_decode_field(cork_reader *rd, cork_decoder_state *state) {
+    if (cork_reader_remaining(rd) < 1) return CORK_ERR_TRUNCATED;
     if (state->depth > CORK_MAX_NESTING) return CORK_ERR_DEPTH;
     if (state->field_count >= CORK_MAX_FIELDS) return CORK_OK;
 
