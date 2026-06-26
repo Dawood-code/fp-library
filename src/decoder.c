@@ -51,7 +51,13 @@ cork_status cork_decoder_decode_length_delimited(cork_reader *rd, cork_decoder_s
     }
 
     fv->value.bytes.data_len = len;
-    fv->value.bytes.data = rd->data + rd->offset;
+    if (state->pool) {
+        uint32_t pool_off = state->pool->offset;
+        cork_buffer_write_bytes(state->pool, rd->data + rd->offset, len);
+        fv->value.bytes.data = state->pool->data + pool_off;
+    } else {
+        fv->value.bytes.data = rd->data + rd->offset;
+    }
     rd->offset += len;
 
     if (field_type == CORK_FIELD_RESOURCE && len >= 8) {
