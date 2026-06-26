@@ -28,7 +28,7 @@ cork_status cork_decoder_decode_length_delimited(cork_reader *rd, cork_decoder_s
     if (status != CORK_OK) return status;
     uint32_t len = (uint32_t)len_val;
 
-    if (rd->offset + len > rd->size) return CORK_ERR_TRUNCATED;
+    if ((uint64_t)rd->offset + (uint64_t)len > (uint64_t)rd->size) return CORK_ERR_TRUNCATED;
 
     const cork_field_def *def = NULL;
     if (state->schema) {
@@ -47,6 +47,7 @@ cork_status cork_decoder_decode_length_delimited(cork_reader *rd, cork_decoder_s
 
     if (field_type == CORK_FIELD_MESSAGE) {
         cork_reader sub = cork_reader_slice(rd, len);
+        if (sub.size == 0 && len > 0) return CORK_ERR_TRUNCATED;
         return cork_decoder_decode_nested(&sub, state, field_number);
     }
 
@@ -225,8 +226,8 @@ cork_status cork_decoder_decode_packed(cork_reader *rd, cork_decoder_state *stat
     cork_status status = cork_reader_read_varint(rd, &len_val);
     if (status != CORK_OK) return status;
     uint32_t len = (uint32_t)len_val;
+    if ((uint64_t)rd->offset + (uint64_t)len > (uint64_t)rd->size) return CORK_ERR_TRUNCATED;
     uint32_t end = rd->offset + len;
-    if (end > rd->size) return CORK_ERR_TRUNCATED;
 
     while (rd->offset < end) {
         cork_field_value *fv = cork_message_add_field(state->output);
@@ -245,8 +246,9 @@ cork_status cork_decoder_decode_map_entry(cork_reader *rd, cork_decoder_state *s
     cork_status status = cork_reader_read_varint(rd, &len_val);
     if (status != CORK_OK) return status;
     uint32_t len = (uint32_t)len_val;
-    if (rd->offset + len > rd->size) return CORK_ERR_TRUNCATED;
+    if ((uint64_t)rd->offset + (uint64_t)len > (uint64_t)rd->size) return CORK_ERR_TRUNCATED;
     cork_reader sub = cork_reader_slice(rd, len);
+    if (sub.size == 0 && len > 0) return CORK_ERR_TRUNCATED;
 
     for (int i = 0; i < 2; i++) {
         uint64_t tag;

@@ -14,7 +14,7 @@ cork_status cork_reader_read_byte(cork_reader *rd, uint8_t *value) {
 }
 
 cork_status cork_reader_read_bytes(cork_reader *rd, uint32_t len, const void **out) {
-    if (rd->offset + len > rd->size) return CORK_ERR_TRUNCATED;
+    if ((uint64_t)rd->offset + (uint64_t)len > (uint64_t)rd->size) return CORK_ERR_TRUNCATED;
     *out = rd->data + rd->offset;
     rd->offset += len;
     return CORK_OK;
@@ -41,7 +41,7 @@ cork_status cork_reader_read_varint(cork_reader *rd, uint64_t *value) {
 }
 
 cork_status cork_reader_read_fixed32(cork_reader *rd, uint32_t *value) {
-    if (rd->offset + 4 > rd->size) return CORK_ERR_TRUNCATED;
+    if ((uint64_t)rd->offset + 4 > (uint64_t)rd->size) return CORK_ERR_TRUNCATED;
     *value = (uint32_t)rd->data[rd->offset] |
              ((uint32_t)rd->data[rd->offset + 1] << 8) |
              ((uint32_t)rd->data[rd->offset + 2] << 16) |
@@ -51,7 +51,7 @@ cork_status cork_reader_read_fixed32(cork_reader *rd, uint32_t *value) {
 }
 
 cork_status cork_reader_skip(cork_reader *rd, uint32_t count) {
-    if (rd->offset + count > rd->size) return CORK_ERR_TRUNCATED;
+    if ((uint64_t)rd->offset + (uint64_t)count > (uint64_t)rd->size) return CORK_ERR_TRUNCATED;
     rd->offset += count;
     return CORK_OK;
 }
@@ -87,7 +87,11 @@ uint32_t cork_reader_remaining(const cork_reader *rd) {
 }
 
 cork_reader cork_reader_slice(cork_reader *rd, uint32_t length) {
-    cork_reader sub;
+    cork_reader sub = {NULL, 0, 0};
+    if ((uint64_t)rd->offset + (uint64_t)length > (uint64_t)rd->size) {
+        sub.size = 0;
+        return sub;
+    }
     sub.data = rd->data + rd->offset;
     sub.size = length;
     sub.offset = 0;
@@ -114,7 +118,7 @@ cork_status cork_reader_find(cork_reader *rd, const uint8_t *pattern, uint32_t p
 
 cork_status cork_reader_peek(cork_reader *rd, uint8_t *value, uint32_t ahead) {
     uint32_t idx = rd->offset + ahead;
-    if (idx >= rd->size) return CORK_ERR_TRUNCATED;
+    if ((uint64_t)rd->offset + (uint64_t)ahead >= (uint64_t)rd->size) return CORK_ERR_TRUNCATED;
     *value = rd->data[idx];
     return CORK_OK;
 }
@@ -244,14 +248,14 @@ cork_status cork_reader_read_bool(cork_reader *rd, bool *value) {
 }
 
 cork_status cork_reader_read_float(cork_reader *rd, float *value) {
-    if (rd->offset + 4 > rd->size) return CORK_ERR_TRUNCATED;
+    if ((uint64_t)rd->offset + 4 > (uint64_t)rd->size) return CORK_ERR_TRUNCATED;
     memcpy(value, rd->data + rd->offset, 4);
     rd->offset += 4;
     return CORK_OK;
 }
 
 cork_status cork_reader_read_double(cork_reader *rd, double *value) {
-    if (rd->offset + 8 > rd->size) return CORK_ERR_TRUNCATED;
+    if ((uint64_t)rd->offset + 8 > (uint64_t)rd->size) return CORK_ERR_TRUNCATED;
     memcpy(value, rd->data + rd->offset, 8);
     rd->offset += 8;
     return CORK_OK;
@@ -266,7 +270,7 @@ cork_status cork_reader_read_fixed64(cork_reader *rd, uint64_t *value) {
 }
 
 cork_status cork_reader_read_uint16(cork_reader *rd, uint16_t *value) {
-    if (rd->offset + 2 > rd->size) return CORK_ERR_TRUNCATED;
+    if ((uint64_t)rd->offset + 2 > (uint64_t)rd->size) return CORK_ERR_TRUNCATED;
     *value = (uint16_t)rd->data[rd->offset] | ((uint16_t)rd->data[rd->offset + 1] << 8);
     rd->offset += 2;
     return CORK_OK;
