@@ -16,6 +16,20 @@ extern "C" {
 #define CORK_MAX_RESOURCES      256
 #define CORK_DEFAULT_BUF_SIZE   4096
 #define CORK_SHADOW_SLOTS       32
+#define CORK_MAX_MESSAGE_SIZE   16777216
+#define CORK_MAX_FRAME_SIZE     33554432
+#define CORK_MIN_POOL_BLOCK     1024
+#define CORK_DEFAULT_CORPUS_SIZE 256
+#define CORK_PROTOCOL_VERSION   1
+#define CORK_MAX_PATH_DEPTH     64
+#define CORK_ID_MASK            0x00FFFFFF
+#define CORK_VERSION_MASK       0xFF000000
+#define CORK_FLAG_COMPRESSED    0x01
+#define CORK_FLAG_ENCRYPTED     0x02
+#define CORK_FLAG_SIGNED        0x04
+#define CORK_FLAG_DELTA         0x08
+#define CORK_FLAG_STREAMING     0x10
+#define CORK_FLAG_BATCH         0x20
 
 typedef enum {
     CORK_OK              = 0,
@@ -86,6 +100,105 @@ typedef enum {
 
 typedef uint32_t cork_session_id;
 typedef uint32_t cork_resource_id;
+typedef uint32_t cork_transaction_id;
+typedef uint32_t cork_timestamp;
+typedef uint64_t cork_flags64;
+
+typedef enum {
+    CORK_ENCODING_BINARY      = 0,
+    CORK_ENCODING_JSON        = 1,
+    CORK_ENCODING_MSGPACK     = 2,
+    CORK_ENCODING_CBOR        = 3,
+    CORK_ENCODING_UBJSON      = 4,
+    CORK_ENCODING_BSON        = 5,
+    CORK_ENCODING_XML         = 6
+} cork_encoding_format;
+
+typedef enum {
+    CORK_COMPRESS_NONE        = 0,
+    CORK_COMPRESS_ZLIB        = 1,
+    CORK_COMPRESS_LZ4         = 2,
+    CORK_COMPRESS_SNAPPY      = 3,
+    CORK_COMPRESS_ZSTD        = 4
+} cork_compress_type;
+
+typedef enum {
+    CORK_HASH_NONE            = 0,
+    CORK_HASH_CRC32           = 1,
+    CORK_HASH_MURMUR3         = 2,
+    CORK_HASH_SIPHASH         = 3,
+    CORK_HASH_SHA256          = 4
+} cork_hash_type;
+
+typedef enum {
+    CORK_CURSOR_BEFORE_FIRST  = 0,
+    CORK_CURSOR_ON_FIELD      = 1,
+    CORK_CURSOR_AFTER_LAST    = 2,
+    CORK_CURSOR_ERROR         = 3
+} cork_cursor_state;
+
+typedef enum {
+    CORK_ACCESS_READ          = 0x01,
+    CORK_ACCESS_WRITE         = 0x02,
+    CORK_ACCESS_CREATE        = 0x04,
+    CORK_ACCESS_DELETE        = 0x08,
+    CORK_ACCESS_EXECUTE       = 0x10,
+    CORK_ACCESS_REFERENCE     = 0x20,
+    CORK_ACCESS_OWNER         = 0x40,
+    CORK_ACCESS_ADMIN         = 0x80
+} cork_access_rights;
+
+typedef enum {
+    CORK_MERGE_REPLACE        = 0,
+    CORK_MERGE_KEEP           = 1,
+    CORK_MERGE_DEEP           = 2,
+    CORK_MERGE_ARRAY_CONCAT   = 3,
+    CORK_MERGE_ARRAY_MERGE    = 4,
+    CORK_MERGE_ERROR_ON_CONFLICT = 5,
+    CORK_MERGE_OVERRIDE       = 6
+} cork_merge_strategy;
+
+typedef enum {
+    CORK_SCOPE_LOCAL          = 0,
+    CORK_SCOPE_SESSION        = 1,
+    CORK_SCOPE_GLOBAL         = 2,
+    CORK_SCOPE_TRANSACTION    = 3,
+    CORK_SCOPE_MESSAGE        = 4
+} cork_scope_type;
+
+typedef struct cork_version {
+    uint8_t major;
+    uint8_t minor;
+    uint16_t patch;
+    uint32_t build;
+    char tag[32];
+} cork_version;
+
+typedef struct cork_range {
+    uint32_t start;
+    uint32_t end;
+    uint32_t step;
+} cork_range;
+
+typedef struct cork_interval {
+    uint64_t start_time;
+    uint64_t end_time;
+    uint32_t flags;
+} cork_interval;
+
+typedef struct cork_key {
+    uint32_t id;
+    uint32_t type;
+    uint32_t length;
+    const uint8_t *data;
+} cork_key;
+
+typedef struct cork_binding {
+    uint32_t field_number;
+    uint32_t target_index;
+    uint32_t conversion_type;
+    uint32_t flags;
+} cork_binding;
 
 #ifdef __cplusplus
 }

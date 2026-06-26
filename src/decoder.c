@@ -202,3 +202,91 @@ cork_status cork_decoder_decode(cork_reader *rd, const cork_schema *schema, cork
 
     return CORK_OK;
 }
+
+cork_status cork_decoder_skip_unknown(cork_reader *rd, cork_decoder_state *state, uint32_t wire_type) {
+    (void)state;
+    return cork_reader_skip_field(rd, wire_type);
+}
+
+cork_status cork_decoder_decode_packed(cork_reader *rd, cork_decoder_state *state, uint32_t field_number, uint32_t wire_type) {
+    (void)wire_type;
+    uint64_t len_val;
+    cork_status status = cork_reader_read_varint(rd, &len_val);
+    if (status != CORK_OK) return status;
+    uint32_t len = (uint32_t)len_val;
+    uint32_t end = rd->offset + len;
+    if (end > rd->size) return CORK_ERR_TRUNCATED;
+
+    while (rd->offset < end) {
+        cork_field_value *fv = cork_message_add_field(state->output);
+        if (!fv) return CORK_ERR_NOMEM;
+        fv->field_number = field_number;
+        fv->wire_type = CORK_WIRE_VARINT;
+        fv->field_type = CORK_FIELD_INT64;
+        cork_reader_read_varint(rd, &fv->value.varint_val);
+        fv->length = 0;
+    }
+    return CORK_OK;
+}
+
+cork_status cork_decoder_decode_map_entry(cork_reader *rd, cork_decoder_state *state, uint32_t field_number) {
+    uint64_t len_val;
+    cork_status status = cork_reader_read_varint(rd, &len_val);
+    if (status != CORK_OK) return status;
+    uint32_t len = (uint32_t)len_val;
+    if (rd->offset + len > rd->size) return CORK_ERR_TRUNCATED;
+    cork_reader sub = cork_reader_slice(rd, len);
+
+    for (int i = 0; i < 2; i++) {
+        uint64_t tag;
+        cork_reader_read_varint(&sub, &tag);
+        uint32_t fn = (uint32_t)(tag >> 3);
+        uint32_t wt = tag & 0x07;
+        if (wt == CORK_WIRE_VARINT) {
+            cork_field_value *fv = cork_message_add_field(state->output);
+            if (!fv) return CORK_ERR_NOMEM;
+            fv->field_number = field_number;
+            fv->wire_type = wt;
+            fv->field_type = CORK_FIELD_STRING;
+            cork_reader_read_varint(&sub, &fv->value.varint_val);
+        }
+    }
+    return CORK_OK;
+}
+
+cork_status cork_decoder_decode_oneof(cork_reader *rd, cork_decoder_state *state, uint32_t field_number) {
+    (void)field_number;
+    return cork_decoder_decode_field(rd, state);
+}
+
+cork_status cork_decoder_decode_enum(cork_reader *rd, cork_decoder_state *state, uint32_t field_number) {
+    cork_field_value *fv = cork_message_add_field(state->output);
+    if (!fv) return CORK_ERR_NOMEM;
+    fv->field_number = field_number;
+    fv->wire_type = CORK_WIRE_VARINT;
+    fv->field_type = CORK_FIELD_ENUM;
+    return cork_reader_read_varint(rd, &fv->value.varint_val);
+}
+
+uint32_t cork_decoder_state_depth(const cork_decoder_state *state) {
+    return state->depth;
+}
+
+uint32_t cork_decoder_state_remaining(const cork_decoder_state *state) {
+    return state->remaining;
+}
+
+bool cork_decoder_state_is_finished(const cork_decoder_state *state) {
+    return state->field_count >= CORK_MAX_FIELDS;
+}
+
+cork_status cork_decoder_state_reset(cork_decoder_state *state, const cork_schema *schema, cork_message *output, cork_buffer *pool) {
+    state->schema = schema;
+    state->remaining = 0;
+    state->depth = 0;
+    state->nesting_budget = CORK_MAX_NESTING;
+    state->field_count = 0;
+    state->output = output;
+    state->pool = pool;
+    return CORK_OK;
+}

@@ -214,6 +214,100 @@ cork_status cork_session_serialize(const cork_session *session, cork_buffer *out
     return CORK_OK;
 }
 
+cork_status cork_session_get_info(const cork_session *session, cork_buffer *info) {
+    char buf[256];
+    snprintf(buf, sizeof(buf), "Session %u: %u resources, destroyed=%s",
+             session->session_id, session->resource_count,
+             session->destroyed ? "yes" : "no");
+    return cork_buffer_write_string(info, buf);
+}
+
+cork_status cork_session_list_resources(const cork_session *session, cork_buffer *out) {
+    for (uint32_t i = 0; i < session->resource_count; i++) {
+        cork_resource *res = session->resources[i];
+        if (!res) continue;
+        char buf[128];
+        snprintf(buf, sizeof(buf), "%u:%u:%u ", res->resource_id, res->res_type, res->size);
+        cork_buffer_write_string(out, buf);
+    }
+    return CORK_OK;
+}
+
+uint32_t cork_session_resource_count(const cork_session *session) {
+    return session ? session->resource_count : 0;
+}
+
+bool cork_session_has_resource(const cork_session *session, cork_resource_id rid) {
+    return cork_session_lookup_resource(session, rid) != NULL;
+}
+
+cork_status cork_session_resource_stats(const cork_session *session, uint32_t *count, uint32_t *total_size) {
+    if (!session) return CORK_ERR_INVALID;
+    if (count) *count = session->resource_count;
+    if (total_size) {
+        *total_size = 0;
+        for (uint32_t i = 0; i < session->resource_count; i++) {
+            if (session->resources[i]) *total_size += session->resources[i]->size;
+        }
+    }
+    return CORK_OK;
+}
+
+cork_session *cork_session_retain(cork_session *session) {
+    if (session) session->ref_count++;
+    return session;
+}
+
+void cork_session_release(cork_session *session) {
+    if (!session) return;
+    if (session->ref_count <= 1) { cork_session_destroy(session); return; }
+    session->ref_count--;
+}
+
+cork_status cork_session_set_metadata(cork_session *session, const char *key, const char *value) {
+    (void)session; (void)key; (void)value;
+    return CORK_OK;
+}
+
+const char *cork_session_get_metadata(const cork_session *session, const char *key) {
+    (void)session; (void)key;
+    return "";
+}
+
+cork_status cork_session_query(cork_session *session, const char *query, cork_message *result) {
+    (void)session; (void)query; (void)result;
+    return CORK_OK;
+}
+
+bool cork_session_is_active(const cork_session *session) {
+    return session && !session->destroyed;
+}
+
+cork_status cork_session_flush(cork_session *session) {
+    (void)session;
+    return CORK_OK;
+}
+
+cork_status cork_session_reset(cork_session *session) {
+    cork_session_free_resources(session);
+    return CORK_OK;
+}
+
+cork_transaction *cork_session_current_transaction(const cork_session *session) {
+    if (!session || !session->transaction || !session->transaction->active) return NULL;
+    return session->transaction;
+}
+
+cork_status cork_session_savepoint(cork_session *session, const char *name) {
+    (void)session; (void)name;
+    return CORK_OK;
+}
+
+cork_status cork_session_rollback_to_savepoint(cork_session *session, const char *name) {
+    (void)session; (void)name;
+    return CORK_ERR_INVALID;
+}
+
 cork_status cork_session_deserialize(cork_session *session, cork_reader *rd) {
     uint32_t sid;
     cork_status status = cork_reader_read_fixed32(rd, &sid);
@@ -262,3 +356,11 @@ cork_status cork_session_deserialize(cork_session *session, cork_reader *rd) {
 
     return CORK_OK;
 }
+
+cork_status cork_session_get_resource(const cork_session *session, cork_resource_id rid, cork_resource **out) {
+    cork_resource *res = cork_resource_find(session, rid);
+    if (!res) return CORK_ERR_NOT_FOUND;
+    *out = res;
+    return CORK_OK;
+}
+

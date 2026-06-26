@@ -24,6 +24,18 @@ SOURCE_FILES=(
     "$SRC_DIR/src/parser.c"
     "$SRC_DIR/src/stream.c"
     "$SRC_DIR/src/context.c"
+    "$SRC_DIR/src/pool.c"
+    "$SRC_DIR/src/string_table.c"
+    "$SRC_DIR/src/ast.c"
+    "$SRC_DIR/src/query.c"
+    "$SRC_DIR/src/path.c"
+    "$SRC_DIR/src/validator.c"
+    "$SRC_DIR/src/serializer.c"
+    "$SRC_DIR/src/iterator.c"
+    "$SRC_DIR/src/config.c"
+    "$SRC_DIR/src/registry.c"
+    "$SRC_DIR/src/debug.c"
+    "$SRC_DIR/src/compat.c"
 )
 
 echo "Building parser_fuzzer..."

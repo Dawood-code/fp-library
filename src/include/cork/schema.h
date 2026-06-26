@@ -28,6 +28,24 @@ cork_status cork_schema_add_field(cork_schema *schema, uint32_t field_number, ui
 const cork_field_def *cork_schema_lookup(const cork_schema *schema, uint32_t field_number);
 cork_status cork_schema_merge(cork_schema *schema, const cork_schema *other);
 
+cork_status cork_schema_remove_field(cork_schema *schema, uint32_t field_number);
+void cork_schema_clear(cork_schema *schema);
+uint32_t cork_schema_count(const cork_schema *schema);
+cork_status cork_schema_validate_field(const cork_schema *schema, uint32_t field_number, uint32_t field_type, uint32_t length);
+cork_status cork_schema_serialize(const cork_schema *schema, cork_buffer *buf);
+cork_status cork_schema_deserialize(cork_schema *schema, cork_reader *rd);
+cork_status cork_schema_lookup_by_type(const cork_schema *schema, uint32_t field_type, cork_field_def **out, uint32_t *count);
+const cork_field_def *cork_schema_get(const cork_schema *schema, uint32_t index);
+bool cork_schema_has_field(const cork_schema *schema, uint32_t field_number);
+cork_status cork_schema_set_xor_key(cork_schema *schema, uint32_t key);
+cork_status cork_schema_clone(const cork_schema *src, cork_schema *dst);
+bool cork_schema_is_compatible(const cork_schema *a, const cork_schema *b);
+int cork_schema_diff(const cork_schema *a, const cork_schema *b, cork_buffer *out);
+cork_status cork_schema_find_supertype(const cork_schema *a, const cork_schema *b, cork_schema *common);
+cork_status cork_schema_validate_message_full(const cork_schema *schema, const cork_message *msg);
+cork_status cork_schema_copy_field_names(const cork_schema *schema, char **names, uint32_t *count);
+cork_status cork_schema_set_version(cork_schema *schema, uint32_t version);
+
 #ifdef __cplusplus
 }
 #endif

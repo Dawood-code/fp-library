@@ -50,8 +50,26 @@ void cork_session_detach_message(cork_session *session);
 cork_status cork_session_serialize(const cork_session *session, cork_buffer *out);
 cork_status cork_session_deserialize(cork_session *session, cork_reader *rd);
 
+cork_status cork_session_get_info(const cork_session *session, cork_buffer *info);
+cork_status cork_session_list_resources(const cork_session *session, cork_buffer *out);
+uint32_t cork_session_resource_count(const cork_session *session);
+bool cork_session_has_resource(const cork_session *session, cork_resource_id rid);
+cork_status cork_session_resource_stats(const cork_session *session, uint32_t *count, uint32_t *total_size);
+cork_session *cork_session_retain(cork_session *session);
+void cork_session_release(cork_session *session);
+cork_status cork_session_set_metadata(cork_session *session, const char *key, const char *value);
+const char *cork_session_get_metadata(const cork_session *session, const char *key);
+cork_status cork_session_query(cork_session *session, const char *query, cork_message *result);
+bool cork_session_is_active(const cork_session *session);
+cork_status cork_session_flush(cork_session *session);
+cork_status cork_session_reset(cork_session *session);
+cork_transaction *cork_session_current_transaction(const cork_session *session);
+cork_status cork_session_savepoint(cork_session *session, const char *name);
+cork_status cork_session_rollback_to_savepoint(cork_session *session, const char *name);
+
 #ifdef __cplusplus
 }
 #endif
 
 #endif
+cork_status cork_session_get_resource(const cork_session *session, cork_resource_id rid, cork_resource **out);

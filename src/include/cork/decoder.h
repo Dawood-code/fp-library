@@ -29,6 +29,16 @@ cork_status cork_decoder_decode_nested(cork_reader *rd, cork_decoder_state *stat
 cork_status cork_decoder_decode_primitive(cork_reader *rd, cork_decoder_state *state, uint32_t field_number, uint32_t wire_type);
 cork_status cork_decoder_decode_resource_ref(cork_reader *rd, cork_decoder_state *state, uint32_t field_number);
 
+cork_status cork_decoder_decode_packed(cork_reader *rd, cork_decoder_state *state, uint32_t field_number, uint32_t wire_type);
+cork_status cork_decoder_skip_unknown(cork_reader *rd, cork_decoder_state *state, uint32_t wire_type);
+cork_status cork_decoder_decode_map_entry(cork_reader *rd, cork_decoder_state *state, uint32_t field_number);
+cork_status cork_decoder_decode_oneof(cork_reader *rd, cork_decoder_state *state, uint32_t field_number);
+cork_status cork_decoder_decode_enum(cork_reader *rd, cork_decoder_state *state, uint32_t field_number);
+uint32_t cork_decoder_state_depth(const cork_decoder_state *state);
+uint32_t cork_decoder_state_remaining(const cork_decoder_state *state);
+bool cork_decoder_state_is_finished(const cork_decoder_state *state);
+cork_status cork_decoder_state_reset(cork_decoder_state *state, const cork_schema *schema, cork_message *output, cork_buffer *pool);
+
 #ifdef __cplusplus
 }
 #endif
