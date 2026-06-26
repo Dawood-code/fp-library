@@ -28,6 +28,7 @@ typedef struct cork_parser {
     cork_buffer *scratch;
     cork_buffer *message_pool;
     uint32_t parse_count;
+    uint32_t group_depth;
     bool strict_checksums;
 } cork_parser;
 

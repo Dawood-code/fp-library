@@ -8,6 +8,7 @@ cork_status cork_parser_init(cork_parser *parser) {
     memset(parser, 0, sizeof(*parser));
     parser->active_schema = NULL;
     parser->strict_checksums = false;
+    parser->group_depth = 0;
 
     parser->scratch = (cork_buffer *)malloc(sizeof(cork_buffer));
     parser->message_pool = (cork_buffer *)malloc(sizeof(cork_buffer));
@@ -236,13 +237,16 @@ cork_status cork_parser_handle_transaction(cork_parser *parser, const cork_frame
 }
 
 cork_status cork_parser_handle_group(cork_parser *parser, const cork_frame *frame) {
+    if (parser->group_depth >= CORK_MAX_NESTING) return CORK_ERR_DEPTH;
+    parser->group_depth++;
+
     cork_reader rd;
     cork_reader_init(&rd, frame->payload, frame->payload_len);
 
     while (cork_reader_remaining(&rd) > 0) {
         uint32_t magic;
         if (cork_reader_read_fixed32(&rd, &magic) != CORK_OK) break;
-        if (magic != CORK_MAGIC) return CORK_ERR_CORRUPT;
+        if (magic != CORK_MAGIC) { parser->group_depth--; return CORK_ERR_CORRUPT; }
 
         uint8_t version, flags;
         cork_reader_read_byte(&rd, &version);
@@ -254,7 +258,7 @@ cork_status cork_parser_handle_group(cork_parser *parser, const cork_frame *fram
         uint8_t sub_payload_type;
         cork_reader_read_byte(&rd, &sub_payload_type);
 
-        if (sub_payload_len > cork_reader_remaining(&rd)) return CORK_ERR_TRUNCATED;
+        if (sub_payload_len > cork_reader_remaining(&rd)) { parser->group_depth--; return CORK_ERR_TRUNCATED; }
 
         cork_frame sub_frame;
         sub_frame.version = version;
@@ -265,11 +269,12 @@ cork_status cork_parser_handle_group(cork_parser *parser, const cork_frame *fram
         sub_frame.checksum = 0;
 
         cork_status status = cork_parser_process_frame(parser, &sub_frame);
-        if (status != CORK_OK && status != CORK_ERR_NOT_FOUND) return status;
+        if (status != CORK_OK && status != CORK_ERR_NOT_FOUND) { parser->group_depth--; return status; }
 
         cork_reader_skip(&rd, sub_payload_len + 4);
     }
 
+    parser->group_depth--;
     return CORK_OK;
 }
 
@@ -364,6 +369,7 @@ cork_status cork_parser_reset(cork_parser *parser) {
     }
     parser->session_count = 0;
     parser->parse_count = 0;
+    parser->group_depth = 0;
     cork_buffer_clear(parser->scratch);
     cork_buffer_clear(parser->message_pool);
     return CORK_OK;
