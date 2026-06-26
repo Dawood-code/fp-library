@@ -65,3 +65,9 @@ cork_status cork_resource_checksum(const cork_resource *res, uint32_t *checksum)
 #endif
 
 #endif
+bool cork_resource_is_empty(const cork_resource *res);
+cork_status cork_resource_alloc(cork_resource *res, uint32_t size);
+cork_status cork_resource_zero(cork_resource *res);
+cork_status cork_resource_clone(const cork_resource *src, cork_resource **dst);
+cork_status cork_resource_move(cork_resource *dst, cork_resource *src);
+bool cork_resource_equals(const cork_resource *a, const cork_resource *b);

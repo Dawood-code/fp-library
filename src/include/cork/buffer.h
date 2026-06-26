@@ -65,6 +65,12 @@ bool cork_buffer_starts_with(const cork_buffer *buf, const void *prefix, uint32_
 bool cork_buffer_ends_with(const cork_buffer *buf, const void *suffix, uint32_t len);
 cork_status cork_buffer_write_uint16_be(cork_buffer *buf, uint16_t val);
 cork_status cork_buffer_write_uint32_be(cork_buffer *buf, uint32_t val);
+cork_status cork_buffer_write_uint64_be(cork_buffer *buf, uint64_t val);
+cork_status cork_buffer_write_int8(cork_buffer *buf, int8_t val);
+cork_status cork_buffer_write_int16(cork_buffer *buf, int16_t val);
+cork_status cork_buffer_write_int32(cork_buffer *buf, int32_t val);
+cork_status cork_buffer_write_int64(cork_buffer *buf, int64_t val);
+cork_status cork_buffer_printf(cork_buffer *buf, const char *fmt, ...);
 
 #ifdef __cplusplus
 }

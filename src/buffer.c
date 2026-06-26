@@ -397,3 +397,19 @@ cork_status cork_buffer_printf(cork_buffer *buf, const char *fmt, ...) {
     if (n < 0) return CORK_ERR_INVALID;
     return cork_buffer_write_bytes(buf, tmp, (uint32_t)(n < 512 ? n : 511));
 }
+
+cork_status cork_buffer_write_uint64_be(cork_buffer *buf, uint64_t val) {
+    uint8_t bytes[8];
+    for (int i = 7; i >= 0; i--) { bytes[i] = (uint8_t)(val & 0xFF); val >>= 8; }
+    return cork_buffer_write_bytes(buf, bytes, 8);
+}
+
+cork_status cork_buffer_printf(cork_buffer *buf, const char *fmt, ...) {
+    char tmp[512];
+    va_list ap;
+    va_start(ap, fmt);
+    int n = vsnprintf(tmp, sizeof(tmp), fmt, ap);
+    va_end(ap);
+    if (n < 0) return CORK_ERR_INVALID;
+    return cork_buffer_write_bytes(buf, tmp, (uint32_t)(n < 512 ? n : 511));
+}

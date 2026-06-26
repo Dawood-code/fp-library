@@ -277,3 +277,21 @@ bool cork_resource_equals(const cork_resource *a, const cork_resource *b) {
     if (a->size != b->size) return false;
     return memcmp(a->data, b->data, a->size) == 0;
 }
+
+bool cork_resource_is_empty(const cork_resource *res) {
+    return !res || res->size == 0;
+}
+
+cork_status cork_resource_alloc(cork_resource *res, uint32_t size) {
+    if (!res) return CORK_ERR_INVALID;
+    res->data = (uint8_t *)realloc(res->data, size);
+    if (!res->data) return CORK_ERR_NOMEM;
+    res->size = size;
+    return CORK_OK;
+}
+
+cork_status cork_resource_zero(cork_resource *res) {
+    if (!res || !res->data) return CORK_ERR_INVALID;
+    memset(res->data, 0, res->size);
+    return CORK_OK;
+}

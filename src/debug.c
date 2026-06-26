@@ -265,3 +265,21 @@ void cork_debug_indent(cork_debug_context *ctx) {
 void cork_debug_unindent(cork_debug_context *ctx) {
     if (ctx->indent_level > 0) ctx->indent_level--;
 }
+
+cork_status cork_debug_set_log_fn(cork_debug_context *ctx, void (*log_fn)(cork_log_level, const char *)) {
+    if (!ctx) return CORK_ERR_INVALID;
+    ctx->log_fn = log_fn;
+    return CORK_OK;
+}
+
+void cork_debug_set_enabled(cork_debug_context *ctx, bool enabled) {
+    if (ctx) ctx->enabled = enabled;
+}
+
+bool cork_debug_is_enabled(const cork_debug_context *ctx) {
+    return ctx ? ctx->enabled : false;
+}
+
+uint32_t cork_debug_log_count(const cork_debug_context *ctx) {
+    return ctx ? ctx->trace_count : 0;
+}

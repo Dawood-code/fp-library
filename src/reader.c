@@ -279,3 +279,16 @@ cork_status cork_reader_read_uint64(cork_reader *rd, uint64_t *value) {
 const uint8_t *cork_reader_current_ptr(const cork_reader *rd) {
     return rd->data + rd->offset;
 }
+
+cork_status cork_reader_read_tag(cork_reader *rd, uint32_t *field_number, uint32_t *wire_type) {
+    uint64_t tag;
+    cork_status status = cork_reader_read_varint(rd, &tag);
+    if (status != CORK_OK) return status;
+    *field_number = (uint32_t)(tag >> 3);
+    *wire_type = (uint32_t)(tag & 0x07);
+    return CORK_OK;
+}
+
+const uint8_t *cork_reader_current_ptr(const cork_reader *rd) {
+    return rd->data + rd->offset;
+}
