@@ -1,17 +1,11 @@
-homepage: "https://github.com/anomalyco/libcork"
 language: "c++"
 primary_contact: "maintainer@libcork.example.com"
-auto_ccs:
-  - "security@libcork.example.com"
 fuzzing_engines:
   - libfuzzer
-  - afl
-  - honggfuzz
 sanitizers:
   - address
   - undefined
   - memory
-main_repo: "https://github.com/anomalyco/libcork.git"
 fuzz_targets:
   - parser_fuzzer
   - decoder_fuzzer
