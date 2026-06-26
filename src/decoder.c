@@ -92,8 +92,6 @@ cork_status cork_decoder_decode_nested(cork_reader *rd, cork_decoder_state *stat
 }
 
 cork_status cork_decoder_decode_primitive(cork_reader *rd, cork_decoder_state *state, uint32_t field_number, uint32_t wire_type) {
-    if (cork_reader_remaining(rd) < 1) return CORK_ERR_TRUNCATED;
-
     cork_field_value *fv = cork_message_add_field(state->output);
     if (!fv) return CORK_ERR_NOMEM;
     fv->field_number = field_number;
@@ -101,6 +99,7 @@ cork_status cork_decoder_decode_primitive(cork_reader *rd, cork_decoder_state *s
 
     switch (wire_type) {
         case CORK_WIRE_VARINT: {
+            if (cork_reader_remaining(rd) < 1) return CORK_ERR_TRUNCATED;
             uint64_t val;
             cork_status status = cork_reader_read_varint(rd, &val);
             if (status != CORK_OK) return status;
@@ -110,6 +109,7 @@ cork_status cork_decoder_decode_primitive(cork_reader *rd, cork_decoder_state *s
             break;
         }
         case CORK_WIRE_FIXED32: {
+            if (cork_reader_remaining(rd) < 4) return CORK_ERR_TRUNCATED;
             uint32_t val;
             cork_status status = cork_reader_read_fixed32(rd, &val);
             if (status != CORK_OK) return status;
@@ -119,6 +119,7 @@ cork_status cork_decoder_decode_primitive(cork_reader *rd, cork_decoder_state *s
             break;
         }
         case CORK_WIRE_FIXED64: {
+            if (cork_reader_remaining(rd) < 8) return CORK_ERR_TRUNCATED;
             uint64_t val = 0;
             const void *ptr;
             cork_status status = cork_reader_read_bytes(rd, 8, &ptr);
