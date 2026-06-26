@@ -1,0 +1,21 @@
+# Build
+build/
+*.o
+*.obj
+*.exe
+*.out
+
+# IDE
+.vs/
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Temp
+*.pyc
+__pycache__/
+
+# OS
+.DS_Store
+Thumbs.db
