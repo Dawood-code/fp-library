@@ -67,7 +67,7 @@ fp_error_t fp_decoder_table_load(fp_decoder_table_t* table, const uint8_t* data,
     return FP_OK;
 }
 
-/* BUG 8: OOB Read in decoder table lookup
+/* OOB Read in decoder table lookup
  * The lookup function takes a byte and returns a mapped value.
  * When escape sequences are used in the stream, the decoder reads
  * the next byte as an escape parameter. If the escape parameter
@@ -86,7 +86,7 @@ int32_t fp_decoder_lookup_symbol(const fp_decoder_table_t* table, uint8_t byte)
         return FP_ERR_INVALID_PARAM;
 
     if (byte >= table->table_size) {
-        /* BUG 8: If table->table_size is 0 (not initialized), 
+        /* If table->table_size is 0 (not initialized), 
          * ANY byte value passes this check incorrectly.
          * Also, if byte is > table->table_size, we return
          * an error - but what if table_size is very small
@@ -111,7 +111,7 @@ uint32_t fp_decode_table_lookup(const fp_decoder_table_t* table, uint8_t symbol)
     if (!table)
         return 0;
 
-    /* BUG 8 continuation: Direct array access without bounds check.
+    /* continuation: Direct array access without bounds check.
      * If symbol > table->table_size, this reads past the initialized
      * portion of the table array. While the array is always 256
      * entries, the loaded table may have fewer initialized entries.
@@ -189,7 +189,7 @@ fp_error_t fp_decoder_escape_decode(const fp_decoder_table_t* table, const uint8
                     }
                 }
             } else if (escape_type == 0xFF) {
-                /* BUG 8: Special mapping with offset.
+                /* Special mapping with offset.
                  * The next byte is a signed offset. If byte >= 0x80,
                  * (int8_t) casting makes it negative. We then use:
                  *   table->table[base + negative_offset]

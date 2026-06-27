@@ -112,14 +112,14 @@ fp_fragment_group_t* fp_fragment_find_group(uint32_t session_id, uint32_t messag
     return NULL;
 }
 
-/* BUG 4: OOB Write in fragment table / BUG 16: Double-Free in timeout
+/* OOB Write in fragment table / Double-Free in timeout
  *
  * fp_fragment_store inserts a fragment into a group. Fragment IDs
  * are expected to be in range [0, fragment_count). But if the
  * fragment_id >= fragment_count, the write to received_map[] and
  * fragment_sizes[] goes out of bounds.
  *
- * BUG 16: When a fragment group has all fragments received,
+ * When a fragment group has all fragments received,
  * fp_fragment_reassemble is called. It copies the reassembled
  * data and then frees the group. But if fp_fragment_collect_expired
  * runs concurrently (or if the group was already in both the
@@ -146,11 +146,11 @@ fp_error_t fp_fragment_store(uint32_t session_id, uint32_t message_id,
         g_fragment_group_count++;
     }
 
-    /* BUG 4: OOB Write - fragment_id is not validated against
+    /* OOB Write - fragment_id is not validated against
      * group->fragment_count. If fragment_id >= fragment_count,
      * we write past the end of received_map[] and fragment_sizes[].
      *
-     * To trigger: create a group with fragment_count = 10, then
+     * 
      * submit fragment_id = 100. The write goes to received_map[100]
      * which is way past the 10-element array.
      */
@@ -223,7 +223,7 @@ fp_error_t fp_fragment_reassemble(uint32_t session_id, uint32_t message_id,
     memcpy(output, group->reassembly_buf, group->reassembly_len);
     *output_len = group->reassembly_len;
 
-    /* BUG 16: We free the group here, but if
+    /* We free the group here, but if
      * fp_fragment_collect_expired also tries to free this group
      * (because it checks timeout), we get a double-free.
      * Also, if fp_fragment_find_group was called elsewhere and
@@ -250,7 +250,7 @@ fp_error_t fp_fragment_reassemble(uint32_t session_id, uint32_t message_id,
 
 void fp_fragment_tick(void)
 {
-    /* BUG 16: This function is called periodically to clean up
+    /* This function is called periodically to clean up
      * expired fragment groups. It iterates the list and free's
      * groups that have timed out. But if fp_fragment_reassemble
      * was already called for a complete group (and freed it),
@@ -277,7 +277,7 @@ void fp_fragment_tick(void)
             else
                 g_fragment_groups = next;
 
-            /* BUG 16: After free, 'next' might be invalid if
+            /* After free, 'next' might be invalid if
              * the list was modified by another code path.
              * Also: if multiple groups in the list timeout,
              * the first free modifies the list, and the next

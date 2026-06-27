@@ -110,7 +110,7 @@ fp_payload_entry_t* fp_payload_find(fp_payload_group_t* group, uint32_t id)
     return NULL;
 }
 
-/* BUG 14: Use-After-Free in payload processing
+/* Use-After-Free in payload processing
  * fp_payload_process finds a payload by index and processes it.
  * If the payload is part of a chain and was already freed by a
  * previous chain operation (but entry->freed wasn't checked),
@@ -123,7 +123,7 @@ fp_error_t fp_payload_process(fp_payload_group_t* group, uint32_t index)
 
     fp_payload_entry_t* entry = &group->payloads[index];
 
-    /* BUG 14: No check for entry->freed. If this entry was
+    /* No check for entry->freed. If this entry was
      * already freed but not removed from the array, we access
      * freed memory here.
      */
@@ -137,7 +137,7 @@ fp_error_t fp_payload_process(fp_payload_group_t* group, uint32_t index)
     group->type = entry->type;
     group->context = entry->data;
 
-    /* BUG 6: If entry->next is set (chained payload) and
+    /* If entry->next is set (chained payload) and
      * the next payload was freed, walking the chain accesses
      * freed memory.
      */
@@ -145,7 +145,7 @@ fp_error_t fp_payload_process(fp_payload_group_t* group, uint32_t index)
         fp_payload_entry_t* chain = entry->next;
         uint32_t chain_count = 0;
         while (chain && chain_count < FP_MAX_PAYLOAD_CHAIN) {
-            /* BUG 6: chain->data might be freed if chain->freed
+            /* chain->data might be freed if chain->freed
              * is true. We don't check chain->freed. */
             if (chain->data && chain->length > 0) {
                 /* Process chained payload - access freed memory */
@@ -171,7 +171,7 @@ void fp_payload_cleanup(fp_payload_group_t* group)
             entry->freed = true;
         }
 
-        /* BUG 6: If payloads are chained, we walk the chain
+        /* If payloads are chained, we walk the chain
          * and free each one. But if two entries in the group
          * point to the same chain (shared next pointer), we
          * double-free the chain entries.
@@ -223,7 +223,7 @@ fp_error_t fp_payload_chain_process(fp_payload_entry_t* chain, uint32_t flags)
     uint32_t count = 0;
 
     while (entry && count < FP_MAX_PAYLOAD_CHAIN) {
-        /* BUG 6: No check for entry->freed before accessing entry->data */
+        /* No check for entry->freed before accessing entry->data */
         if (entry->data && entry->length > 0) {
             /* Process this entry - would normally read entry->data */
         }

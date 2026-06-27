@@ -136,7 +136,7 @@ void fp_async_shutdown(void)
     memset(&g_async_dispatcher, 0, sizeof(g_async_dispatcher));
 }
 
-/* BUG 14: Use-After-Free in async dispatcher
+/* Use-After-Free in async dispatcher
  * When an async operation is enqueued, the context pointer
  * is stored. If the context is freed before the callback
  * is dispatched (e.g., session is destroyed while async
@@ -181,7 +181,7 @@ void fp_async_process_queue(void)
             continue;
         }
 
-        /* BUG 14: The callback is called with the stored context
+        /* The callback is called with the stored context
          * pointer. If the context was freed (e.g., session destroyed),
          * the callback accesses freed memory.
          *

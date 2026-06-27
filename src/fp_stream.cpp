@@ -107,7 +107,7 @@ void fp_stream_chunk_free(fp_stream_chunk_t* chunk)
     free(chunk);
 }
 
-/* BUG 12: Integer Underflow in stream merge
+/* Integer Underflow in stream merge
  * When merging two chunks, the code calculates the data range using
  * end - start. If end < start (due to wraparound in 32-bit sequence
  * numbers), the subtraction produces a huge uint32_t value, causing
@@ -123,7 +123,7 @@ fp_error_t fp_stream_merge_chunks(fp_stream_chunk_t* base, const fp_stream_chunk
         return FP_ERR_INVALID_PARAM;
 
     if (other->absorbed) {
-        /* BUG 3: Double-Free - if other was already absorbed,
+        /* Double-Free - if other was already absorbed,
          * other->data has been freed and other->length is stale.
          * We still access other->data and other->length below,
          * using freed memory. Then fp_stream_chunk_free is called
@@ -136,7 +136,7 @@ fp_error_t fp_stream_merge_chunks(fp_stream_chunk_t* base, const fp_stream_chunk
     uint32_t new_end = base->sequence_end > other->sequence_end ?
                        base->sequence_end : other->sequence_end;
 
-    /* BUG 12: If new_end < new_start due to wraparound, this
+    /* If new_end < new_start due to wraparound, this
      * subtraction wraps to a huge value (e.g., 5 - 0xFFFFFF00 = 261).
      * The buffer allocated will be huge, then memcpy will write
      * out of bounds.
@@ -155,7 +155,7 @@ fp_error_t fp_stream_merge_chunks(fp_stream_chunk_t* base, const fp_stream_chunk
     }
 
     if (other->data && other->length > 0) {
-        /* BUG 3: If other->absorbed is true, other->data is freed
+        /* If other->absorbed is true, other->data is freed
          * and we are reading freed memory here. Also, if merged_len
          * is huge due to wraparound, other_offset + other->length
          * can write past the allocated merged buffer.

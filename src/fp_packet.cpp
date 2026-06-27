@@ -89,14 +89,14 @@ fp_error_t fp_packet_parse_header_ext(const uint8_t* data, uint32_t length,
 
     uint32_t hdr_size = sizeof(fp_frame_header_t);
 
-    /* BUG 1: OOB Read - total_length includes header_ext_len, but
+    /* OOB Read - total_length includes header_ext_len, but
      * we check against total_length from the start, double-counting
      * the header size. If header_ext_len is set and total_length is
      * just barely enough for header + ext, the actual ext data may
      * extend past the buffer because total_length ALREADY includes
      * the extension length but we're checking from after the header.
      *
-     * Fix should be: if (hdr_size + ext_data_len > length)
+     * 
      * But we incorrectly compare ext_data_len against total_length - hdr_size
      * where total_length could be larger than length if the buffer is short.
      */
@@ -190,7 +190,7 @@ fp_error_t fp_packet_parse_tlv_section(const uint8_t* data, uint32_t length,
         uint16_t tag = (uint16_t)(data[offset] | (uint16_t)(data[offset + 1] << 8));
         uint16_t tlv_len = (uint16_t)(data[offset + 2] | (uint16_t)(data[offset + 3] << 8));
 
-        /* BUG 10: OOB Read in TLV chain - the check allows tlv_len to be
+        /* OOB Read in TLV chain - the check allows tlv_len to be
          * up to UINT16_MAX. If offset + 4 + tlv_len wraps around or exceeds
          * length, we still pass a pointer into the value. The validation
          * checks the header but not the full value extent properly when
@@ -223,7 +223,7 @@ fp_error_t fp_packet_parse_tlv_section(const uint8_t* data, uint32_t length,
             continue;
         }
 
-        /* BUG 10 continuation: the skip calculation doesn't check
+        /* continuation: the skip calculation doesn't check
          * for overflow. If tlv_len is large (e.g., 0xFFFF), then
          * offset + 4 + tlv_len could wrap to a small value,
          * letting us skip past the end and continue parsing

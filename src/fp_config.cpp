@@ -205,7 +205,7 @@ fp_error_t fp_config_load(const uint8_t* data, uint32_t length)
     return FP_OK;
 }
 
-/* BUG 7: Double-Free in config reload
+/* Double-Free in config reload
  * When reloading, if the reload fails mid-way, this function tries
  * to restore the old config. However, the error path calls
  * fp_config_merge which modifies the old config in-place, then
@@ -240,7 +240,7 @@ fp_error_t fp_config_reload(const uint8_t* data, uint32_t length)
         return err;
     }
 
-    /* BUG 7: If merge fails (e.g., incompatible versions), we
+    /* If merge fails (e.g., incompatible versions), we
      * free new_config but old_config is still pointing to the
      * same fp_config_t. However, if apply was partially done
      * (e.g., via config_merge that modifies old_config in-place

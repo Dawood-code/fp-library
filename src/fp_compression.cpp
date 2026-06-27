@@ -13,7 +13,7 @@ void fp_compression_shutdown(void)
 {
 }
 
-/* BUG 5: Heap Buffer Overflow in decompression
+/* Heap Buffer Overflow in decompression
  * This function calculates the bound (max output size) for
  * decompression. The calculation overflows uint32_t for large
  * inputs, returning a small value. The caller then allocates
@@ -53,7 +53,7 @@ uint32_t fp_compression_bound(uint32_t input_len, fp_compression_algo_t algo)
     case FP_COMPRESS_ZLIB:
         return input_len + (input_len / 100) + 128;
     case FP_COMPRESS_CUSTOM:
-        /* BUG 5: For custom compression, the bound is just
+        /* For custom compression, the bound is just
          * the input length. But decompressed output can be
          * much larger than input (e.g., RLE expansion).
          * The caller uses this to allocate the output buffer,
@@ -102,7 +102,7 @@ fp_error_t fp_compression_compress(const uint8_t* input, uint32_t input_len,
     return FP_OK;
 }
 
-/* BUG 5: Decompression that can overflow output buffer.
+/* Decompression that can overflow output buffer.
  * For CUSTOM algorithm, this implements a simple RLE-like
  * decompression that can expand data significantly.
  *
@@ -157,7 +157,7 @@ fp_error_t fp_compression_decompress_internal(const uint8_t* input, uint32_t inp
                 in_pos += 2;
                 uint8_t value = byte & 0x3F;
 
-                /* BUG 5: count can be up to 65535. If output buffer
+                /* count can be up to 65535. If output buffer
                  * is too small (bound calculated incorrectly), we
                  * write far past the allocated buffer. No bounds
                  * check against the actual output_len before the
@@ -166,7 +166,7 @@ fp_error_t fp_compression_decompress_internal(const uint8_t* input, uint32_t inp
                  */
                 for (uint32_t j = 0; j < (uint32_t)count; j++) {
                     if (out_pos >= *output_len) {
-                        /* BUG 5: We check HERE but we've already
+                        /* We check HERE but we've already
                          * written one byte past bounds since we
                          * don't check BEFORE the write.
                          * Actually, we check AFTER, so the first

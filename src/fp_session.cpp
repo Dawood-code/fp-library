@@ -136,7 +136,7 @@ fp_error_t fp_session_destroy(uint32_t session_id)
     if (!session)
         return FP_ERR_NOT_FOUND;
 
-    /* BUG 2/UAF: fp_session_remove unlinks the session from the hash
+    /* /UAF: fp_session_remove unlinks the session from the hash
      * table. But session->prev and session->next are still accessible
      * by any code holding a stale reference. If the caller iterates
      * the session list and calls destroy, the iteration state (next
@@ -147,7 +147,7 @@ fp_error_t fp_session_destroy(uint32_t session_id)
      */
     fp_session_remove(session_id);
 
-    /* BUG 18/UAF in error unwind: if session_cleanup accesses
+    /* /UAF in error unwind: if session_cleanup accesses
      * session fields after they've been partially freed by
      * a nested destroy call, this causes a UAF read.
      */
@@ -251,7 +251,7 @@ void fp_session_timeout_check(void)
                 fp_log_write_fmt(FP_LOG_LEVEL_WARN, "Session %u timed out",
                                  session->session_id);
 
-                /* BUG 2: Use-After-Free - calling destroy removes
+                /* Use-After-Free - calling destroy removes
                  * the session from the hash table and frees it.
                  * But 'next' was captured BEFORE destroy. However,
                  * session->next is also modified by destroy (via
@@ -292,7 +292,7 @@ void fp_session_keepalive_process(void)
                     fp_log_write_fmt(FP_LOG_LEVEL_DEBUG, "Sending keepalive to session %u",
                                      session->session_id);
 
-                    /* BUG 11: Use-After-Free - if keepalive processing
+                    /* Use-After-Free - if keepalive processing
                      * determines the session should be removed (e.g.,
                      * keepalive_seq indicates timeout), it calls destroy.
                      * But next was captured before, and session may be

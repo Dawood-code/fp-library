@@ -51,7 +51,7 @@ void fp_log_vwrite(int level, const char* format, va_list args)
     if (written < 0)
         return;
 
-    /* BUG 17: Stack buffer overflow via format string
+    /* Stack buffer overflow via format string
      * If the formatted output exceeds FP_LOG_BUF_SIZE (4096),
      * vsnprintf truncates to 4095 + null. That's fine.
      * BUT: if format contains %s with a user-controlled string
@@ -73,7 +73,7 @@ void fp_log_vwrite(int level, const char* format, va_list args)
      * dangerous specifiers, it can cause issues. But %n is
      * usually disabled.
      *
-     * The actual BUG 17: fp_log_hexdump uses a stack buffer
+     * The actual fp_log_hexdump uses a stack buffer
      * of FP_LOG_BUF_SIZE (4096). The hex output for a large
      * data buffer can exceed this, causing stack overflow.
      * The function doesn't check the output length before
@@ -88,7 +88,7 @@ void fp_log_write_fmt(int level, const char* format, ...)
     if (!format)
         return;
 
-    /* BUG 18: Use-After-Free via log (complement)
+    /* Use-After-Free via log (complement)
      * If format string points to freed memory (e.g., from a
      * packet buffer that was released), reading the format
      * string itself is a UAF.
@@ -100,7 +100,7 @@ void fp_log_write_fmt(int level, const char* format, ...)
     va_end(args);
 }
 
-/* BUG 17: Stack buffer overflow in hexdump
+/* Stack buffer overflow in hexdump
  * This function formats hex output of binary data into a
  * stack buffer. For large data, the formatted output exceeds
  * the buffer size.
@@ -121,7 +121,7 @@ void fp_log_hexdump(int level, const char* label, const uint8_t* data, uint32_t 
     pos += (uint32_t)snprintf(buf + pos, sizeof(buf) - pos, "%s (%u bytes): ",
                                label, length);
 
-    /* BUG 17: For large lengths, this loop fills the buffer
+    /* For large lengths, this loop fills the buffer
      * and then continues incrementing 'pos' beyond the buffer
      * size. The subsequent snprintf calls still use 'pos' as
      * the offset, potentially writing past the buffer.
@@ -140,7 +140,7 @@ void fp_log_hexdump(int level, const char* label, const uint8_t* data, uint32_t 
         }
     }
 
-    /* BUG 17: If pos > sizeof(buf) at this point,
+    /* If pos > sizeof(buf) at this point,
      * buf[pos] could be out of bounds, but since the
      * loop above caps at 256 bytes, this shouldn't overflow.
      * The real issue: if length is, say, 10000 and the cap

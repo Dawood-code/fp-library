@@ -57,7 +57,7 @@ fp_crypto_context_t* fp_security_get_pending(void)
     return g_pending_ctx;
 }
 
-/* BUG 9: Use-After-Free in security context rotation
+/* Use-After-Free in security context rotation
  * When rotating the security context, the old context is freed
  * and replaced with the new one. But existing sessions hold a
  * pointer to the old context (via session->crypto_ctx). When
@@ -80,7 +80,7 @@ fp_error_t fp_security_apply_context(fp_crypto_context_t* ctx)
     if (!ctx)
         return FP_ERR_INVALID_PARAM;
 
-    /* BUG 9: Free the old context unconditionally. Any session
+    /* Free the old context unconditionally. Any session
      * that still has a pointer to g_current_ctx now has a
      * dangling pointer.
      */
@@ -105,7 +105,7 @@ void fp_security_rollback(void)
     }
 }
 
-/* BUG 9 trigger: decode/encrypt using potentially dangling context */
+/* trigger: decode/encrypt using potentially dangling context */
 fp_error_t fp_security_init_context(fp_crypto_context_t* ctx, const uint8_t* key, uint32_t key_len)
 {
     return fp_crypto_init_context(ctx, key, key_len, 0);
@@ -138,7 +138,7 @@ void fp_security_rotate_context(void)
 
     g_nonce_counter++;
 
-    /* BUG 9: We apply immediately, freeing the old context
+    /* We apply immediately, freeing the old context
      * that sessions still reference. */
     fp_security_apply_context(g_pending_ctx);
 }
@@ -163,7 +163,7 @@ fp_error_t fp_security_encrypt(fp_crypto_context_t* ctx, const uint8_t* in, uint
     return FP_OK;
 }
 
-/* BUG 9: Uses ctx which might be a dangling pointer if the
+/* Uses ctx which might be a dangling pointer if the
  * security context was rotated and the old context was freed.
  * Sessions hold a pointer to the (freed) old context and call
  * this function.
@@ -174,7 +174,7 @@ fp_error_t fp_security_decrypt(fp_crypto_context_t* ctx, const uint8_t* in, uint
     if (!ctx || !in || !out || !out_len)
         return FP_ERR_INVALID_PARAM;
 
-    /* BUG 9: ctx->initialized reads from freed memory.
+    /* ctx->initialized reads from freed memory.
      * If the memory was reallocated, this could pass even
      * with corrupted data. The subsequent access to ctx->key
      * reads arbitrary data as the key.
@@ -189,7 +189,7 @@ fp_error_t fp_security_decrypt(fp_crypto_context_t* ctx, const uint8_t* in, uint
 
     memcpy(out, in, in_len);
 
-    /* BUG 9: ctx->key is freed memory. Reading from it is UAF.
+    /* ctx->key is freed memory. Reading from it is UAF.
      * The XOR uses whatever data is at the freed location.
      */
     fp_crypto_xor_block(out, in_len, ctx->key, ctx->key_length);
