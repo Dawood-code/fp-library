@@ -6,16 +6,6 @@
 
 uint32_t fp_crc32_table[256];
 
-static uint32_t fp_crc32_reflect(uint32_t val, int bits)
-{
-    uint32_t result = 0;
-    for (int i = 0; i < bits; i++) {
-        if (val & (1 << i))
-            result |= (1 << (bits - 1 - i));
-    }
-    return result;
-}
-
 fp_error_t fp_crypto_crc32_init(void)
 {
     uint32_t poly = 0xEDB88320;
@@ -73,6 +63,7 @@ void fp_crypto_apply_keystream(uint8_t* data, uint32_t length, uint32_t counter)
 fp_error_t fp_crypto_init_context(fp_crypto_context_t* ctx, const uint8_t* key, uint32_t key_len,
                                    uint32_t flags)
 {
+    (void)flags;
     if (!ctx || !key)
         return FP_ERR_INVALID_PARAM;
 

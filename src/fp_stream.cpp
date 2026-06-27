@@ -251,6 +251,7 @@ fp_error_t fp_stream_submit_chunk(uint32_t session_id, const fp_stream_chunk_t* 
 fp_error_t fp_stream_assemble(uint32_t session_id, uint32_t stream_id,
                                 uint8_t* output, uint32_t* output_len)
 {
+    (void)stream_id;
     if (!output || !output_len)
         return FP_ERR_INVALID_PARAM;
 

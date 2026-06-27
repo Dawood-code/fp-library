@@ -636,3 +636,182 @@ uint32_t fp_serialize_state_remaining_capacity(const fp_serialize_state_t* state
         return 0;
     return state->capacity - state->offset;
 }
+
+fp_error_t fp_serialize_enum(fp_serialize_state_t* state, uint32_t value, uint32_t max_value)
+{
+    if (!state) return FP_ERR_INVALID_PARAM;
+    if (value > max_value) return FP_ERR_INVALID_PARAM;
+    if (state->offset + 4 > state->capacity) return FP_ERR_BUF_TOO_SMALL;
+    state->data[state->offset++] = (uint8_t)(value & 0xFF);
+    state->data[state->offset++] = (uint8_t)((value >> 8) & 0xFF);
+    state->data[state->offset++] = (uint8_t)((value >> 16) & 0xFF);
+    state->data[state->offset++] = (uint8_t)((value >> 24) & 0xFF);
+    return FP_OK;
+}
+
+fp_error_t fp_serialize_string(fp_serialize_state_t* state, const char* str, uint32_t max_len)
+{
+    if (!state || !str) return FP_ERR_INVALID_PARAM;
+    uint32_t len = (uint32_t)strnlen(str, max_len);
+    if (state->offset + 2 + len > state->capacity) return FP_ERR_BUF_TOO_SMALL;
+    state->data[state->offset++] = (uint8_t)(len & 0xFF);
+    state->data[state->offset++] = (uint8_t)((len >> 8) & 0xFF);
+    memcpy(state->data + state->offset, str, len);
+    state->offset += len;
+    return FP_OK;
+}
+
+fp_error_t fp_serialize_bytes(fp_serialize_state_t* state, const uint8_t* data, uint32_t length)
+{
+    if (!state || !data) return FP_ERR_INVALID_PARAM;
+    if (state->offset + length > state->capacity) return FP_ERR_BUF_TOO_SMALL;
+    memcpy(state->data + state->offset, data, length);
+    state->offset += length;
+    return FP_OK;
+}
+
+fp_error_t fp_deserialize_enum(fp_deserialize_state_t* state, uint32_t* value, uint32_t max_value)
+{
+    if (!state || !value) return FP_ERR_INVALID_PARAM;
+    if (state->offset + 4 > state->length) return FP_ERR_BUF_TOO_SMALL;
+    *value = (uint32_t)state->data[state->offset] |
+             ((uint32_t)state->data[state->offset + 1] << 8) |
+             ((uint32_t)state->data[state->offset + 2] << 16) |
+             ((uint32_t)state->data[state->offset + 3] << 24);
+    state->offset += 4;
+    if (*value > max_value) return FP_ERR_INVALID_PARAM;
+    return FP_OK;
+}
+
+fp_error_t fp_deserialize_string(fp_deserialize_state_t* state, char* buf, uint32_t* buf_len, uint32_t max_len)
+{
+    if (!state || !buf || !buf_len) return FP_ERR_INVALID_PARAM;
+    if (state->offset + 2 > state->length) return FP_ERR_BUF_TOO_SMALL;
+    uint32_t len = (uint32_t)state->data[state->offset] |
+                   ((uint32_t)state->data[state->offset + 1] << 8);
+    state->offset += 2;
+    if (len > max_len) return FP_ERR_BUF_TOO_SMALL;
+    if (state->offset + len > state->length) return FP_ERR_BUF_TOO_SMALL;
+    memcpy(buf, state->data + state->offset, len);
+    buf[len] = '\0';
+    state->offset += len;
+    *buf_len = len;
+    return FP_OK;
+}
+
+fp_error_t fp_serialize_struct_begin(fp_serialize_state_t* state, uint16_t struct_id)
+{
+    if (!state) return FP_ERR_INVALID_PARAM;
+    if (state->offset + 2 > state->capacity) return FP_ERR_BUF_TOO_SMALL;
+    state->data[state->offset++] = (uint8_t)(struct_id & 0xFF);
+    state->data[state->offset++] = (uint8_t)((struct_id >> 8) & 0xFF);
+    return FP_OK;
+}
+
+fp_error_t fp_serialize_struct_end(fp_serialize_state_t* state)
+{
+    (void)state;
+    return FP_OK;
+}
+
+fp_error_t fp_deserialize_struct_begin(fp_deserialize_state_t* state, uint16_t expected_id)
+{
+    if (!state) return FP_ERR_INVALID_PARAM;
+    if (state->offset + 2 > state->length) return FP_ERR_BUF_TOO_SMALL;
+    uint16_t id = (uint16_t)state->data[state->offset] |
+                  ((uint16_t)state->data[state->offset + 1] << 8);
+    state->offset += 2;
+    if (id != expected_id) return FP_ERR_INVALID_PARAM;
+    return FP_OK;
+}
+
+fp_error_t fp_deserialize_struct_end(fp_deserialize_state_t* state)
+{
+    (void)state;
+    return FP_OK;
+}
+
+fp_error_t fp_serialize_array_u32(fp_serialize_state_t* state, const uint32_t* values, uint32_t count)
+{
+    if (!state || !values) return FP_ERR_INVALID_PARAM;
+    if (state->offset + 4 + count * 4 > state->capacity) return FP_ERR_BUF_TOO_SMALL;
+    state->data[state->offset++] = (uint8_t)(count & 0xFF);
+    state->data[state->offset++] = (uint8_t)((count >> 8) & 0xFF);
+    state->data[state->offset++] = (uint8_t)((count >> 16) & 0xFF);
+    state->data[state->offset++] = (uint8_t)((count >> 24) & 0xFF);
+    for (uint32_t i = 0; i < count; i++) {
+        state->data[state->offset++] = (uint8_t)(values[i] & 0xFF);
+        state->data[state->offset++] = (uint8_t)((values[i] >> 8) & 0xFF);
+        state->data[state->offset++] = (uint8_t)((values[i] >> 16) & 0xFF);
+        state->data[state->offset++] = (uint8_t)((values[i] >> 24) & 0xFF);
+    }
+    return FP_OK;
+}
+
+fp_error_t fp_deserialize_array_u32(fp_deserialize_state_t* state, uint32_t* values, uint32_t* count, uint32_t max_count)
+{
+    if (!state || !values || !count) return FP_ERR_INVALID_PARAM;
+    if (state->offset + 4 > state->length) return FP_ERR_BUF_TOO_SMALL;
+    uint32_t cnt = (uint32_t)state->data[state->offset] |
+                   ((uint32_t)state->data[state->offset + 1] << 8) |
+                   ((uint32_t)state->data[state->offset + 2] << 16) |
+                   ((uint32_t)state->data[state->offset + 3] << 24);
+    state->offset += 4;
+    if (cnt > max_count) return FP_ERR_BUF_TOO_SMALL;
+    if (state->offset + cnt * 4 > state->length) return FP_ERR_BUF_TOO_SMALL;
+    for (uint32_t i = 0; i < cnt; i++) {
+        values[i] = (uint32_t)state->data[state->offset] |
+                    ((uint32_t)state->data[state->offset + 1] << 8) |
+                    ((uint32_t)state->data[state->offset + 2] << 16) |
+                    ((uint32_t)state->data[state->offset + 3] << 24);
+        state->offset += 4;
+    }
+    *count = cnt;
+    return FP_OK;
+}
+
+fp_error_t fp_serialize_version(fp_serialize_state_t* state, uint16_t major, uint16_t minor)
+{
+    if (!state) return FP_ERR_INVALID_PARAM;
+    if (state->offset + 4 > state->capacity) return FP_ERR_BUF_TOO_SMALL;
+    state->data[state->offset++] = (uint8_t)(major & 0xFF);
+    state->data[state->offset++] = (uint8_t)((major >> 8) & 0xFF);
+    state->data[state->offset++] = (uint8_t)(minor & 0xFF);
+    state->data[state->offset++] = (uint8_t)((minor >> 8) & 0xFF);
+    return FP_OK;
+}
+
+fp_error_t fp_deserialize_version(fp_deserialize_state_t* state, uint16_t* major, uint16_t* minor)
+{
+    if (!state || !major || !minor) return FP_ERR_INVALID_PARAM;
+    if (state->offset + 4 > state->length) return FP_ERR_BUF_TOO_SMALL;
+    *major = (uint16_t)state->data[state->offset] |
+             ((uint16_t)state->data[state->offset + 1] << 8);
+    *minor = (uint16_t)state->data[state->offset + 2] |
+             ((uint16_t)state->data[state->offset + 3] << 8);
+    state->offset += 4;
+    return FP_OK;
+}
+
+fp_error_t fp_serialize_flags(fp_serialize_state_t* state, uint32_t flags)
+{
+    if (!state) return FP_ERR_INVALID_PARAM;
+    if (state->offset + 4 > state->capacity) return FP_ERR_BUF_TOO_SMALL;
+    state->data[state->offset++] = (uint8_t)(flags & 0xFF);
+    state->data[state->offset++] = (uint8_t)((flags >> 8) & 0xFF);
+    state->data[state->offset++] = (uint8_t)((flags >> 16) & 0xFF);
+    state->data[state->offset++] = (uint8_t)((flags >> 24) & 0xFF);
+    return FP_OK;
+}
+
+fp_error_t fp_deserialize_flags(fp_deserialize_state_t* state, uint32_t* flags)
+{
+    if (!state || !flags) return FP_ERR_INVALID_PARAM;
+    if (state->offset + 4 > state->length) return FP_ERR_BUF_TOO_SMALL;
+    *flags = (uint32_t)state->data[state->offset] |
+             ((uint32_t)state->data[state->offset + 1] << 8) |
+             ((uint32_t)state->data[state->offset + 2] << 16) |
+             ((uint32_t)state->data[state->offset + 3] << 24);
+    state->offset += 4;
+    return FP_OK;
+}

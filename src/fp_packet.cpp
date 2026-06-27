@@ -15,7 +15,7 @@ static bool validate_tlv_nesting(const uint8_t* data, uint32_t length, uint32_t 
     uint16_t tag = (uint16_t)(data[0] | (uint16_t)(data[1] << 8));
     uint16_t tlv_len = (uint16_t)(data[2] | (uint16_t)(data[3] << 8));
 
-    if (4 + tlv_len > length)
+    if ((uint32_t)(4 + tlv_len) > length)
         return false;
 
     if (tag == FP_TLV_NONE)
@@ -71,6 +71,8 @@ fp_error_t fp_packet_parse_header_ext(const uint8_t* data, uint32_t length,
 {
     if (!data || !header || !ext_out || !ext_len)
         return FP_ERR_INVALID_PARAM;
+
+    (void)length;
 
     *ext_out = NULL;
     *ext_len = 0;
@@ -269,7 +271,6 @@ fp_error_t fp_parse_frame(const uint8_t* data, uint32_t length, fp_parsed_frame_
     uint32_t hdr_size = sizeof(fp_frame_header_t);
     uint32_t ext_sz = (uint32_t)frame->header.header_ext_len;
     uint32_t data_start = hdr_size + ext_sz;
-    uint32_t remaining = length - data_start;
 
     if (frame->header.total_length > data_start) {
         uint32_t raw_len = frame->header.total_length - data_start;
@@ -344,6 +345,7 @@ bool fp_packet_process_flags(uint32_t flags, uint32_t* processed)
 
 uint32_t fp_packet_checksum_offset(const fp_frame_header_t* header)
 {
+    (void)header;
     uint32_t offset = 16;
     return offset;
 }

@@ -61,14 +61,6 @@ static bool der_read_tag(const uint8_t* data, uint32_t length,
     return true;
 }
 
-static int compare_oid(const uint8_t* oid1, uint32_t oid1_len,
-                        const uint8_t* oid2, uint32_t oid2_len)
-{
-    if (oid1_len != oid2_len)
-        return -1;
-    return memcmp(oid1, oid2, oid1_len);
-}
-
 static fp_error_t parse_tbs_certificate(const uint8_t* data, uint32_t length,
                                           fp_certificate_t* cert)
 {

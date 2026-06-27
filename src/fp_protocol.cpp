@@ -131,7 +131,7 @@ fp_error_t fp_protocol_handle_version(fp_protocol_context_t* ctx,
                             ((uint32_t)ext_fields[2] << 16) |
                             ((uint32_t)ext_fields[3] << 24);
 
-        ctx->current_sequence = (ctx->current_sequence & 0xFFFFFFFF) | (seq_high << 32);
+        ctx->current_sequence = (ctx->current_sequence & 0xFFFFFFFF) | ((uint64_t)seq_high << 32);
     }
 
     return FP_OK;
