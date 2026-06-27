@@ -1,4 +1,4 @@
-// decoder_fuzzer.cc — Fenir Protocol decoder/transcoder fuzzer
+// decoder_fuzzer.cc — FP decoder/transcoder fuzzer
 // Entry point: fp_decode_payload, fp_decoder_escape_decode, fp_decode_stream
 // Exercises: decoder table, escape sequences, compression, security context
 

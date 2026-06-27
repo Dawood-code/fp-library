@@ -1,6 +1,6 @@
-# Fenir Protocol Library
+# FP Library
 
-A C/C++ library implementing the Fenir Protocol (FP) for structured binary communication.
+A C/C++ library implementing the FP binary frame protocol for structured communication.
 
 ## Build
 

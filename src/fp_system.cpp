@@ -19,7 +19,7 @@ fp_error_t fp_init(void)
         return FP_ERR_ALREADY_EXISTS;
 
     fp_log_init(FP_LOG_LEVEL_INFO);
-    fp_log_write_fmt(FP_LOG_LEVEL_INFO, "Fenir Protocol Library v%d.%d initializing",
+    fp_log_write_fmt(FP_LOG_LEVEL_INFO, "FP Library v%d.%d initializing",
                      FP_VERSION_MAJOR, FP_VERSION_MINOR);
 
     fp_error_t err;
@@ -94,7 +94,7 @@ fp_error_t fp_init(void)
     }
 
     g_initialized = true;
-    fp_log_write_fmt(FP_LOG_LEVEL_INFO, "Fenir Protocol Library initialized successfully");
+    fp_log_write_fmt(FP_LOG_LEVEL_INFO, "FP Library initialized successfully");
     return FP_OK;
 }
 
@@ -103,7 +103,7 @@ void fp_shutdown(void)
     if (!g_initialized)
         return;
 
-    fp_log_write_fmt(FP_LOG_LEVEL_INFO, "Fenir Protocol Library shutting down");
+    fp_log_write_fmt(FP_LOG_LEVEL_INFO, "FP Library shutting down");
 
     fp_async_shutdown();
     fp_compression_shutdown();

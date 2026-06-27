@@ -347,7 +347,7 @@ void fp_metrics_log_summary(const fp_metrics_collector_t* metrics, int log_level
     if (!metrics)
         return;
 
-    fp_log_write_fmt(log_level, "=== Fenir Protocol Metrics Summary ===");
+    fp_log_write_fmt(log_level, "=== FP Library Metrics Summary ===");
     fp_log_write_fmt(log_level, "Packets: %llu received, %llu sent, %llu bytes in, %llu bytes out",
                      metrics->total_packets_received, metrics->total_packets_sent,
                      metrics->total_bytes_received, metrics->total_bytes_sent);

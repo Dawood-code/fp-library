@@ -86,7 +86,41 @@ fp_error_t fp_compression_compress(const uint8_t* input, uint32_t input_len,
         return FP_OK;
     }
 
-    /* Stub compression - just copy with a simple transform */
+    if (algo == FP_COMPRESS_CUSTOM) {
+        uint32_t in_pos = 0;
+        uint32_t out_pos = 0;
+
+        while (in_pos < input_len && out_pos < *output_len) {
+            uint8_t cur = input[in_pos];
+            uint32_t run_start = in_pos;
+
+            while (in_pos < input_len && input[in_pos] == cur &&
+                   (in_pos - run_start) < 65535) {
+                in_pos++;
+            }
+
+            uint32_t run_len = in_pos - run_start;
+
+            if (run_len >= 3 && out_pos + 3 <= *output_len) {
+                if (run_len <= 255) {
+                    output[out_pos++] = (uint8_t)(0x80 | (cur & 0x3F));
+                    output[out_pos++] = (uint8_t)run_len;
+                } else {
+                    output[out_pos++] = (uint8_t)(0xC0 | (cur & 0x3F));
+                    output[out_pos++] = (uint8_t)(run_len & 0xFF);
+                    output[out_pos++] = (uint8_t)((run_len >> 8) & 0xFF);
+                }
+            } else {
+                for (uint32_t j = run_start; j < in_pos && out_pos < *output_len; j++) {
+                    output[out_pos++] = input[j];
+                }
+            }
+        }
+
+        *output_len = out_pos;
+        return FP_OK;
+    }
+
     uint32_t needed = input_len + 8;
     if (*output_len < needed)
         return FP_ERR_BUF_TOO_SMALL;

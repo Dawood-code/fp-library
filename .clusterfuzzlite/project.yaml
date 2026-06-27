@@ -1,8 +1,8 @@
-homepage: "https://github.com/anomalyco/fenir-protocol"
+homepage: "https://github.com/eman2005fatima/fp-library"
 language: c++
-primary_contact: "security@fenir-protocol.dev"
+primary_contact: "security@fp-library.dev"
 auto_ccs:
-  - "maintainers@fenir-protocol.dev"
+  - "maintainers@fp-library.dev"
 sanitizers:
   - address
   - undefined

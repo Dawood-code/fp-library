@@ -1,4 +1,4 @@
-# Fenir Protocol Fuzzing Dictionary
+# FP Fuzzing Dictionary
 # Magic bytes and protocol tokens
 
 magic_header="FE 4E 49 52"

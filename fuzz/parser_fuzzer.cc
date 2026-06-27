@@ -1,4 +1,4 @@
-// parser_fuzzer.cc — Fenir Protocol frame parser fuzzer
+// parser_fuzzer.cc — FP frame parser fuzzer
 // Entry point: fp_parse_frame, fp_session_create, fp_protocol_process_frame
 // Exercises: header parsing, TLV extraction, session lifecycle, protocol dispatch
 

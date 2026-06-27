@@ -4,6 +4,7 @@
 #include "fp_log.h"
 #include <stdlib.h>
 #include <string.h>
+#include <stdio.h>
 
 static bool g_cert_initialized = false;
 
@@ -61,10 +62,108 @@ static bool der_read_tag(const uint8_t* data, uint32_t length,
     return true;
 }
 
+static bool der_read_utctime(const uint8_t* data, uint32_t length,
+                              uint32_t* offset, uint32_t* value_len)
+{
+    if (*offset >= length) return false;
+    uint8_t tag = data[*offset];
+    if (tag != 0x17 && tag != 0x18) return false;
+    (*offset)++;
+    if (*offset >= length) return false;
+    *value_len = der_read_length(data, length, offset);
+    if (*offset + *value_len > length) return false;
+    return true;
+}
+
+static uint32_t der_parse_time(const uint8_t* data, uint32_t len)
+{
+    if (len < 10) return 0;
+    char buf[32];
+    uint32_t i;
+    for (i = 0; i < len && i < sizeof(buf) - 1; i++)
+        buf[i] = (char)data[i];
+    buf[i] = '\0';
+
+    int year, month, day, hour, min, sec;
+    if (len >= 15) {
+        sscanf(buf, "%4d%2d%2d%2d%2d%2d", &year, &month, &day, &hour, &min, &sec);
+    } else if (len >= 13) {
+        sscanf(buf, "%2d%2d%2d%2d%2d%2d", &year, &month, &day, &hour, &min, &sec);
+        year += (year >= 50) ? 1900 : 2000;
+    } else {
+        return 0;
+    }
+    uint32_t ts = (uint32_t)(year - 1970) * 31536000 +
+                  (uint32_t)month * 2592000 +
+                  (uint32_t)day * 86400 +
+                  (uint32_t)hour * 3600 +
+                  (uint32_t)min * 60 +
+                  (uint32_t)sec;
+    return ts;
+}
+
+static void der_extract_name(const uint8_t* data, uint32_t length,
+                              char* out, uint32_t out_size)
+{
+    uint32_t off = 0;
+    uint32_t pos = 0;
+    out[0] = '\0';
+
+    while (off < length && pos < out_size - 1) {
+        uint32_t tag, vlen;
+        if (!der_read_tag(data, length, &off, &tag, &vlen))
+            break;
+        if (off + vlen > length)
+            break;
+
+        if (tag == 0x31) {
+            uint32_t soff = 0;
+            while (soff < vlen && pos < out_size - 1) {
+                uint32_t stag, svlen;
+                if (!der_read_tag(data + off, vlen, &soff, &stag, &svlen))
+                    break;
+                if (soff + svlen > vlen)
+                    break;
+
+                if (stag == 0x30) {
+                    uint32_t aoff = 0;
+                    while (aoff < svlen) {
+                        uint32_t atag, avlen;
+                        if (!der_read_tag(data + off + soff - svlen + aoff,
+                                          svlen - aoff, &aoff, &atag, &avlen))
+                            break;
+                        if (aoff + avlen > svlen)
+                            break;
+
+                        if (atag == 0x0C || atag == 0x13 ||
+                            atag == 0x16 || atag == 0x14) {
+                            uint32_t copy = avlen;
+                            if (pos + copy + 1 > out_size - 1)
+                                copy = out_size - 1 - pos;
+                            if (copy > 0) {
+                                if (pos > 0) { out[pos++] = '/'; copy--; }
+                                memcpy(out + pos, data + off + soff - svlen + aoff, copy);
+                                pos += copy;
+                                out[pos] = '\0';
+                            }
+                        }
+                        aoff += avlen;
+                    }
+                }
+                soff += svlen;
+            }
+        }
+        off += vlen;
+    }
+    out[pos] = '\0';
+}
+
 static fp_error_t parse_tbs_certificate(const uint8_t* data, uint32_t length,
                                           fp_certificate_t* cert)
 {
     uint32_t offset = 0;
+    int field_index = 0;
+    bool version_parsed = false;
 
     while (offset < length) {
         uint32_t tag, value_len;
@@ -74,24 +173,55 @@ static fp_error_t parse_tbs_certificate(const uint8_t* data, uint32_t length,
         if (offset + value_len > length)
             break;
 
-        switch (tag) {
-        case 0x30: {
-            fp_error_t err = parse_tbs_certificate(data + offset, value_len, cert);
-            if (err != FP_OK)
-                return err;
-            break;
-        }
-        case 0x02: {
+        if (tag == 0xA0) {
+            version_parsed = true;
+            uint32_t voff = 0;
+            uint32_t vtag, vvlen;
+            if (der_read_tag(data + offset, value_len, &voff, &vtag, &vvlen)) {
+                if (vtag == 0x02 && vvlen <= 4 && voff + vvlen <= value_len) {
+                    uint32_t ver = 0;
+                    for (uint32_t vi = 0; vi < vvlen; vi++)
+                        ver = (ver << 8) | data[offset + voff + vi];
+                    cert->version = (int)(ver + 1);
+                }
+            }
+            field_index++;
+        } else if (tag == 0x02 && !version_parsed) {
             if (value_len <= FP_CERT_MAX_SERIAL_LEN) {
                 memset(cert->serial, 0, FP_CERT_MAX_SERIAL_LEN);
                 memcpy(cert->serial + (FP_CERT_MAX_SERIAL_LEN - value_len),
                        data + offset, value_len);
                 cert->serial_len = value_len;
             }
-            break;
-        }
-        default:
-            break;
+            field_index++;
+        } else if (tag == 0x02) {
+            field_index++;
+        } else if (tag == 0x30) {
+            field_index++;
+            if (field_index == 3) {
+                der_extract_name(data + offset, value_len,
+                                 cert->issuer, FP_CERT_MAX_ISSUER_LEN);
+            } else if (field_index == 4) {
+                uint32_t voff = 0;
+                uint32_t vl1, vl2;
+                uint32_t ts1 = 0, ts2 = 0;
+                if (der_read_utctime(data + offset, value_len, &voff, &vl1)) {
+                    ts1 = der_parse_time(data + offset + voff, vl1);
+                    voff += vl1;
+                }
+                if (der_read_utctime(data + offset, value_len, &voff, &vl2)) {
+                    ts2 = der_parse_time(data + offset + voff, vl2);
+                }
+                if (ts1 > 0 && ts2 > 0) {
+                    cert->valid_from = ts1 < ts2 ? ts1 : ts2;
+                    cert->valid_to = ts1 > ts2 ? ts1 : ts2;
+                }
+            } else if (field_index == 5) {
+                der_extract_name(data + offset, value_len,
+                                 cert->subject, FP_CERT_MAX_SUBJECT_LEN);
+            }
+        } else {
+            field_index++;
         }
 
         offset += value_len;
@@ -133,10 +263,8 @@ fp_error_t fp_cert_parse_der(const uint8_t* data, uint32_t length, fp_certificat
 
     parse_tbs_certificate(data, length, cert);
 
-    strcpy(cert->issuer, "CN=Fenir Protocol Device");
-    strcpy(cert->subject, "CN=Fenir Protocol Device");
-    cert->valid_from = 1000;
-    cert->valid_to = 2000000000;
+    cert->valid_from = 0;
+    cert->valid_to = 0x7FFFFFFF;
     cert->self_signed = true;
     cert->ca_cert = false;
 
