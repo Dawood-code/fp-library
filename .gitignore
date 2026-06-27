@@ -1,21 +1,9 @@
-# Build
 build/
+lib/
 *.o
-*.obj
+*.a
 *.exe
-*.out
-
-# IDE
-.vs/
-.vscode/
-.idea/
-*.swp
-*.swo
-
-# Temp
-*.pyc
-__pycache__/
-
-# OS
+*.stackdump
+*.dSYM/
 .DS_Store
 Thumbs.db

@@ -1,29 +1,95 @@
-# Cork binary format tokens
-magic_cork="CORK"
-magic_le="\x43\x4f\x52\x4b"
-version_1="\x01"
-payload_message="\x01"
-payload_session="\x02"
-payload_transact="\x03"
-payload_group="\x05"
-session_create="\x01"
-session_destroy="\x02"
-session_resource="\x05"
-trans_begin="\x01"
-trans_commit="\x02"
-trans_rollback="\x03"
-wire_varint="\x00"
-wire_fixed64="\x01"
-wire_length="\x02"
-wire_fixed32="\x05"
-field_string="\x0a"
-field_number_1="\x08"
-field_number_2="\x10"
-field_number_5="\x28"
-field_number_10="\x50"
-varint_1="\x01"
-varint_127="\x7f"
-varint_128="\x80\x01"
-varint_255="\xff\x01"
-varint_256="\x80\x02"
-checksum_zero="\x00\x00\x00\x00"
+# Fenir Protocol Fuzzing Dictionary
+# Magic bytes and protocol tokens
+
+magic_header="FE 4E 49 52"
+magic_alt="FNIR"
+magic_reverse="52 49 4E FE"
+
+# Frame type tokens
+frame_control="01 00"
+frame_data="02 00"
+frame_stream="03 00"
+frame_fragment="04 00"
+frame_security="05 00"
+frame_keepalive="06 00"
+frame_config="07 00"
+frame_error="08 00"
+
+# Version fields
+version_1_0="01 00 00 00"
+version_1_3="01 00 03 00"
+version_2_0="02 00 00 00"
+version_3_0="03 00 00 00"
+version_3_1="03 00 01 00"
+
+# Flags
+flag_syn="01 00 00 00"
+flag_ack="02 00 00 00"
+flag_fin="04 00 00 00"
+flag_rst="08 00 00 00"
+flag_ext="00 00 01 00"
+flag_encrypt="00 00 02 00"
+flag_compress="00 00 04 00"
+flag_priority="00 00 08 00"
+flag_fragment="00 00 10 00"
+flag_checksum="00 00 20 00"
+
+# TLV tags
+tlv_payload="01 00"
+tlv_segment="02 00"
+tlv_session_info="03 00"
+tlv_auth="04 00"
+tlv_certificate="05 00"
+tlv_signature="06 00"
+tlv_compressed="07 00"
+tlv_encrypted="08 00"
+tlv_timestamp="09 00"
+tlv_sequence="0A 00"
+tlv_extension="0B 00"
+tlv_padding="0C 00"
+tlv_config_param="0D 00"
+tlv_heartbeat="0E 00"
+tlv_redirect="0F 00"
+tlv_none="00 00"
+
+# Header extension values
+header_ext_length="10 00"
+header_ext_max="FF 00"
+header_ext_zero="00 00"
+
+# Session states
+session_new="00 00 00 00"
+session_active="01 00 00 00"
+session_closing="03 00 00 00"
+session_closed="04 00 00 00"
+
+# Compression algorithm identifiers
+compress_none="00"
+compress_lz4="01"
+compress_zlib="02"
+compress_custom="03"
+
+# Cipher algorithm identifiers
+cipher_none="00"
+cipher_aes128="01"
+cipher_aes256="02"
+cipher_chacha20="03"
+
+# Decoder escape sequences
+escape_byte="00"
+escape_repeat="01"
+escape_literal="02"
+escape_special="FF"
+
+# Handshake tokens
+handshake_version="01 00"
+handshake_auth_psk="01"
+handshake_keyex_dh="01"
+
+# Route discovery markers
+route_discovery="FD"
+route_reply="FE"
+
+# Configuration tokens
+config_id_offset="00 00 00 00"
+config_timeout="00 00 00 00"

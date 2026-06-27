@@ -1,11 +1,18 @@
-language: "c++"
-primary_contact: "maintainer@libcork.example.com"
-fuzzing_engines:
-  - libfuzzer
+homepage: "https://github.com/anomalyco/fenir-protocol"
+language: c++
+primary_contact: "security@fenir-protocol.dev"
+auto_ccs:
+  - "maintainers@fenir-protocol.dev"
 sanitizers:
   - address
   - undefined
   - memory
+fuzzing_engines:
+  - libfuzzer
+  - afl
+  - honggfuzz
+  - centipede
+build_system: custom
 fuzz_targets:
   - parser_fuzzer
   - decoder_fuzzer

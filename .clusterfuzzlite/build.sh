@@ -1,58 +1,56 @@
-#!/bin/bash -euo pipefail
+#!/bin/bash -eu
 
-SRC_DIR="${SRC:-.}"
+# Build script for ClusterFuzzLite
+# Uses $CXX, $CXXFLAGS, $LIB_FUZZING_ENGINE
+# Writes fuzz targets to $OUT
 
-CXX="${CXX:-clang++}"
-CXXFLAGS="${CXXFLAGS:--fsanitize=fuzzer-no-link -g -O1 -fno-omit-frame-pointer}"
-LIB_FUZZING_ENGINE="${LIB_FUZZING_ENGINE:--fsanitize=fuzzer}"
-OUT="${OUT:-$SRC_DIR/build}"
+SRC_DIR="${SRCDIR:-src}"
+FUZZ_DIR="${SRCDIR:-fuzz}"
+OUT_DIR="${OUT:-.}"
 
-INCLUDE_DIR="$SRC_DIR/src/include"
+# Build the static library
+LIB_FILE="${OUT_DIR}/libfp.a"
+SRCS=$(find "${SRC_DIR}" -name 'fp_*.cpp' | sort)
 
-mkdir -p "$OUT"
+# Build all object files
+OBJS=""
+for src in $SRCS; do
+    obj="${OUT_DIR}/$(basename ${src%.cpp}).o"
+    $CXX $CXXFLAGS -I"${SRC_DIR}" -c "$src" -o "$obj"
+    OBJS="$OBJS $obj"
+done
 
-SOURCE_FILES=(
-    "$SRC_DIR/src/buffer.c"
-    "$SRC_DIR/src/reader.c"
-    "$SRC_DIR/src/writer.c"
-    "$SRC_DIR/src/resource.c"
-    "$SRC_DIR/src/schema.c"
-    "$SRC_DIR/src/message.c"
-    "$SRC_DIR/src/session.c"
-    "$SRC_DIR/src/decoder.c"
-    "$SRC_DIR/src/encoder.c"
-    "$SRC_DIR/src/parser.c"
-    "$SRC_DIR/src/stream.c"
-    "$SRC_DIR/src/context.c"
-    "$SRC_DIR/src/pool.c"
-    "$SRC_DIR/src/string_table.c"
-    "$SRC_DIR/src/ast.c"
-    "$SRC_DIR/src/query.c"
-    "$SRC_DIR/src/path.c"
-    "$SRC_DIR/src/validator.c"
-    "$SRC_DIR/src/serializer.c"
-    "$SRC_DIR/src/iterator.c"
-    "$SRC_DIR/src/config.c"
-    "$SRC_DIR/src/registry.c"
-    "$SRC_DIR/src/debug.c"
-    "$SRC_DIR/src/compat.c"
-)
+# Archive into static library
+ar rcs "$LIB_FILE" $OBJS
 
-echo "Building parser_fuzzer..."
-$CXX $CXXFLAGS \
-    -I"$INCLUDE_DIR" \
-    "${SOURCE_FILES[@]}" \
-    "$SRC_DIR/fuzz/parser_fuzzer.cc" \
+# Build parser_fuzzer
+$CXX $CXXFLAGS -I"${SRC_DIR}" \
+    "${FUZZ_DIR}/parser_fuzzer.cc" \
+    "$LIB_FILE" \
     $LIB_FUZZING_ENGINE \
-    -o "$OUT/parser_fuzzer"
+    -o "${OUT_DIR}/parser_fuzzer"
 
-echo "Building decoder_fuzzer..."
-$CXX $CXXFLAGS \
-    -I"$INCLUDE_DIR" \
-    "${SOURCE_FILES[@]}" \
-    "$SRC_DIR/fuzz/decoder_fuzzer.cc" \
+# Build decoder_fuzzer
+$CXX $CXXFLAGS -I"${SRC_DIR}" \
+    "${FUZZ_DIR}/decoder_fuzzer.cc" \
+    "$LIB_FILE" \
     $LIB_FUZZING_ENGINE \
-    -o "$OUT/decoder_fuzzer"
+    -o "${OUT_DIR}/decoder_fuzzer"
 
-echo "Done. Binaries in $OUT"
-ls -la "$OUT/"
+# Copy corpus directories
+if [ -d "${FUZZ_DIR}/corpus/parser_fuzzer" ]; then
+    cp -r "${FUZZ_DIR}/corpus/parser_fuzzer" "${OUT_DIR}/parser_fuzzer_seed_corpus"
+fi
+
+if [ -d "${FUZZ_DIR}/corpus/decoder_fuzzer" ]; then
+    cp -r "${FUZZ_DIR}/corpus/decoder_fuzzer" "${OUT_DIR}/decoder_fuzzer_seed_corpus"
+fi
+
+# Copy dictionary
+if [ -f "${FUZZ_DIR}/dictionary.txt" ]; then
+    cp "${FUZZ_DIR}/dictionary.txt" "${OUT_DIR}/"
+fi
+
+echo "Build completed successfully"
+echo "  Targets: parser_fuzzer, decoder_fuzzer"
+echo "  Output dir: ${OUT_DIR}"
