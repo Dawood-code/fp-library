@@ -1,4 +1,5 @@
 #include "fp_stream.h"
+#include "fp.h"
 #include "fp_session.h"
 #include "fp_log.h"
 #include <stdlib.h>

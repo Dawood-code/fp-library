@@ -1,4 +1,5 @@
 #include "fp_state.h"
+#include "fp.h"
 #include "fp_log.h"
 #include <stdlib.h>
 #include <string.h>

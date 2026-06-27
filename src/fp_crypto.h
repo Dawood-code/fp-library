@@ -7,7 +7,7 @@
 extern "C" {
 #endif
 
-uint32_t fp_crc32_table[256];
+extern uint32_t fp_crc32_table[256];
 
 fp_error_t fp_crypto_crc32_init(void);
 uint32_t fp_crypto_crc32_compute(const uint8_t* data, uint32_t length);

@@ -1,4 +1,5 @@
 #include "fp_handshake.h"
+#include "fp.h"
 #include "fp_crypto.h"
 #include "fp_log.h"
 #include <stdlib.h>

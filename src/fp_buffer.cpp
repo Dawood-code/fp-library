@@ -1,4 +1,5 @@
 #include "fp_buffer.h"
+#include "fp.h"
 #include "fp_log.h"
 #include <stdlib.h>
 #include <string.h>

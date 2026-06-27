@@ -1,7 +1,10 @@
 #include "fp_crypto.h"
+#include "fp.h"
 #include "fp_log.h"
 #include <stdlib.h>
 #include <string.h>
+
+uint32_t fp_crc32_table[256];
 
 static uint32_t fp_crc32_reflect(uint32_t val, int bits)
 {
@@ -235,7 +238,7 @@ uint32_t fp_crypto_compress_16bytes(const uint8_t* input, uint8_t* output)
     return written;
 }
 
-uint32_t fp_checksum_compute(const uint8_t* data, uint32_t length)
+extern "C" uint32_t fp_checksum_compute(const uint8_t* data, uint32_t length)
 {
     return fp_crypto_crc32_compute(data, length);
 }
@@ -256,7 +259,7 @@ uint32_t fp_checksum_compute(const uint8_t* data, uint32_t length)
  * after the header is small or empty. The checksum compute will
  * read far past the buffer.
  */
-bool fp_checksum_validate(const fp_frame_header_t* header, const uint8_t* payload, uint32_t payload_len)
+extern "C" bool fp_checksum_validate(const fp_frame_header_t* header, const uint8_t* payload, uint32_t payload_len)
 {
     if (!header)
         return false;

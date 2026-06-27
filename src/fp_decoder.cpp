@@ -1,4 +1,5 @@
 #include "fp_decoder.h"
+#include "fp.h"
 #include "fp_log.h"
 #include <stdlib.h>
 #include <string.h>
@@ -119,7 +120,11 @@ uint32_t fp_decode_table_lookup(const fp_decoder_table_t* table, uint8_t symbol)
      * from signed char) and wraps to a large unsigned value,
      * reading past the array bounds entirely.
      */
-    if (symbol > FP_DECODER_TABLE_SIZE) {
+    uint32_t table_size = table->table_size;
+    if (table_size > FP_DECODER_TABLE_SIZE)
+        table_size = FP_DECODER_TABLE_SIZE;
+
+    if (table_size == 0 || (uint32_t)symbol >= table_size) {
         return table->table[0];
     }
 
@@ -195,20 +200,13 @@ fp_error_t fp_decoder_escape_decode(const fp_decoder_table_t* table, const uint8
                     uint8_t base = input[in_pos < input_len ? in_pos - 1 : 0];
                     int32_t idx = (int32_t)base + (int32_t)offset;
 
-                    if (idx >= 0 && idx < (int32_t)FP_DECODER_TABLE_SIZE) {
+                    if (idx >= 0 && idx < (int32_t)table->table_size &&
+                        idx < (int32_t)FP_DECODER_TABLE_SIZE) {
                         uint32_t mapped = fp_decode_table_lookup(table, (uint8_t)idx);
                         output[out_pos++] = (uint8_t)(mapped & 0xFF);
                         last_byte = (uint8_t)(mapped & 0xFF);
-                    } else if (idx < 0) {
-                        /* BUG 8: idx is negative, but we cast it
-                         * to uint8_t, wrapping around. Then
-                         * fp_decode_table_lookup uses a potentially
-                         * very large index.
-                         */
-                        uint32_t wrapped_idx = (uint32_t)(int32_t)idx;
-                        uint32_t mapped = table->table[wrapped_idx % FP_DECODER_TABLE_SIZE];
-                        output[out_pos++] = (uint8_t)mapped;
-                        last_byte = (uint8_t)mapped;
+                    } else {
+                        return FP_ERR_DECODE_FAILED;
                     }
                 }
             } else {
@@ -234,6 +232,9 @@ fp_error_t fp_decode_stream(fp_decoder_state_t* state, const fp_decoder_table_t*
 {
     if (!state || !table || !output || !output_len)
         return FP_ERR_INVALID_PARAM;
+
+    if (state->next_offset > state->length)
+        return FP_ERR_BUF_TOO_SMALL;
 
     return fp_decoder_escape_decode(table, state->data + state->next_offset,
                                      state->length - state->next_offset,

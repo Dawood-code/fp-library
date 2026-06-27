@@ -1,4 +1,5 @@
 #include "fp_session.h"
+#include "fp.h"
 #include "fp_log.h"
 #include "fp_security.h"
 #include <stdlib.h>
