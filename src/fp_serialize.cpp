@@ -446,3 +446,192 @@ void fp_serialize_append_crc(fp_serialize_state_t* state)
     state->data[state->length + 3] = (uint8_t)((crc >> 24) & 0xFF);
     state->length += 4;
 }
+
+fp_error_t fp_serialize_varint_encode(fp_serialize_state_t* state, uint64_t value)
+{
+    if (!state)
+        return FP_ERR_INVALID_PARAM;
+
+    do {
+        if (state->offset >= state->capacity) {
+            state->last_error = FP_ERR_BUF_TOO_SMALL;
+            return FP_ERR_BUF_TOO_SMALL;
+        }
+
+        uint8_t byte = (uint8_t)(value & 0x7F);
+        value >>= 7;
+        if (value > 0)
+            byte |= 0x80;
+
+        state->data[state->offset++] = byte;
+        if (state->offset > state->length)
+            state->length = state->offset;
+    } while (value > 0);
+
+    return FP_OK;
+}
+
+fp_error_t fp_serialize_varint_decode(fp_deserialize_state_t* state, uint64_t* value_out)
+{
+    if (!state || !value_out)
+        return FP_ERR_INVALID_PARAM;
+
+    uint64_t result = 0;
+    uint32_t shift = 0;
+    uint32_t bytes_read = 0;
+
+    while (bytes_read < 10) {
+        if (state->offset >= state->length) {
+            state->last_error = FP_ERR_BUF_TOO_SMALL;
+            return FP_ERR_BUF_TOO_SMALL;
+        }
+
+        uint8_t byte = state->data[state->offset++];
+        result |= ((uint64_t)(byte & 0x7F)) << shift;
+        shift += 7;
+        bytes_read++;
+
+        if (!(byte & 0x80)) {
+            *value_out = result;
+            return FP_OK;
+        }
+    }
+
+    state->last_error = FP_ERR_BAD_LENGTH;
+    return FP_ERR_BAD_LENGTH;
+}
+
+fp_error_t fp_serialize_pack_fields(fp_serialize_state_t* state,
+                                     const uint8_t* values, const uint8_t* widths,
+                                     uint32_t count)
+{
+    if (!state || !values || !widths || count == 0)
+        return FP_ERR_INVALID_PARAM;
+
+    uint64_t accum = 0;
+    uint32_t bits_used = 0;
+
+    for (uint32_t i = 0; i < count; i++) {
+        uint32_t width = (uint32_t)widths[i];
+        uint64_t mask = (width >= 64) ? ~0ULL : ((1ULL << width) - 1);
+        accum |= ((uint64_t)values[i] & mask) << bits_used;
+        bits_used += width;
+
+        while (bits_used >= 8) {
+            if (state->offset >= state->capacity) {
+                state->last_error = FP_ERR_BUF_TOO_SMALL;
+                return FP_ERR_BUF_TOO_SMALL;
+            }
+            state->data[state->offset++] = (uint8_t)(accum & 0xFF);
+            if (state->offset > state->length)
+                state->length = state->offset;
+            accum >>= 8;
+            bits_used -= 8;
+        }
+    }
+
+    if (bits_used > 0) {
+        if (state->offset >= state->capacity) {
+            state->last_error = FP_ERR_BUF_TOO_SMALL;
+            return FP_ERR_BUF_TOO_SMALL;
+        }
+        state->data[state->offset++] = (uint8_t)(accum & 0xFF);
+        if (state->offset > state->length)
+            state->length = state->offset;
+    }
+
+    return FP_OK;
+}
+
+fp_error_t fp_serialize_unpack_fields(fp_deserialize_state_t* state,
+                                       uint8_t* values, const uint8_t* widths,
+                                       uint32_t count)
+{
+    if (!state || !values || !widths || count == 0)
+        return FP_ERR_INVALID_PARAM;
+
+    uint64_t accum = 0;
+    uint32_t bits_available = 0;
+
+    for (uint32_t i = 0; i < count; i++) {
+        uint32_t width = (uint32_t)widths[i];
+        uint64_t mask = (width >= 64) ? ~0ULL : ((1ULL << width) - 1);
+
+        while (bits_available < width) {
+            if (state->offset >= state->length) {
+                state->last_error = FP_ERR_BUF_TOO_SMALL;
+                return FP_ERR_BUF_TOO_SMALL;
+            }
+            accum |= ((uint64_t)state->data[state->offset++]) << bits_available;
+            bits_available += 8;
+        }
+
+        values[i] = (uint8_t)(accum & mask);
+        accum >>= width;
+        bits_available -= width;
+    }
+
+    return FP_OK;
+}
+
+uint32_t fp_serialize_varint_encoded_size(uint64_t value)
+{
+    uint32_t size = 0;
+    do {
+        size++;
+        value >>= 7;
+    } while (value > 0);
+    return size;
+}
+
+bool fp_serialize_layout_has_field(const fp_struct_layout_t* layout, const char* name)
+{
+    if (!layout || !name)
+        return false;
+
+    for (uint32_t i = 0; i < layout->field_count; i++) {
+        if (layout->fields[i].name &&
+            strcmp(layout->fields[i].name, name) == 0) {
+            return true;
+        }
+    }
+    return false;
+}
+
+fp_error_t fp_serialize_layout_version(fp_struct_layout_t* layout, uint32_t version)
+{
+    if (!layout)
+        return FP_ERR_INVALID_PARAM;
+    layout->version = version;
+    return FP_OK;
+}
+
+void fp_serialize_state_rewind(fp_serialize_state_t* state)
+{
+    if (!state)
+        return;
+    state->offset = 0;
+    state->length = 0;
+    state->last_error = FP_OK;
+}
+
+void fp_deserialize_state_rewind(fp_deserialize_state_t* state)
+{
+    if (!state)
+        return;
+    state->offset = 0;
+    state->last_error = FP_OK;
+    state->error_offset = 0;
+}
+
+bool fp_deserialize_state_has_more(const fp_deserialize_state_t* state)
+{
+    return state && state->offset < state->length;
+}
+
+uint32_t fp_serialize_state_remaining_capacity(const fp_serialize_state_t* state)
+{
+    if (!state || state->offset >= state->capacity)
+        return 0;
+    return state->capacity - state->offset;
+}

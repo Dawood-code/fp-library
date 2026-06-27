@@ -101,6 +101,22 @@ fp_error_t fp_state_machine_defer_event(fp_state_machine_t* fsm, fp_event_id_t e
                                          const void* event_data);
 void fp_state_machine_process_deferred(fp_state_machine_t* fsm, void* context);
 
+fp_error_t fp_state_machine_add_state(fp_state_machine_t* fsm, fp_state_id_t id,
+                                       const char* name, fp_entry_fn_t entry,
+                                       fp_exit_fn_t exit, uint32_t flags);
+uint32_t fp_state_machine_count_transitions(const fp_state_machine_t* fsm,
+                                             fp_state_id_t source);
+uint32_t fp_state_machine_count_events(const fp_state_machine_t* fsm);
+
+fp_error_t fp_state_machine_save_snapshot(const fp_state_machine_t* fsm,
+                                           uint8_t* out, uint32_t* out_len);
+fp_error_t fp_state_machine_restore_snapshot(fp_state_machine_t* fsm,
+                                              const uint8_t* data, uint32_t length);
+
+bool fp_state_machine_can_handle(const fp_state_machine_t* fsm, fp_event_id_t event);
+void fp_state_machine_set_user_data(fp_state_machine_t* fsm, void* user_data);
+void* fp_state_machine_get_user_data(const fp_state_machine_t* fsm);
+
 #ifdef __cplusplus
 }
 #endif

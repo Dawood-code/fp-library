@@ -29,6 +29,31 @@ fp_error_t fp_async_enqueue(fp_async_callback_t callback, void* context, uint32_
 void fp_async_process_queue(void);
 uint32_t fp_async_pending_count(void);
 
+fp_error_t fp_utils_hex_encode(const uint8_t* input, uint32_t input_len,
+                                char* output, uint32_t* output_len);
+fp_error_t fp_utils_hex_decode(const char* input, uint32_t input_len,
+                                uint8_t* output, uint32_t* output_len);
+
+uint32_t fp_utils_base64_encode_size(uint32_t input_len);
+fp_error_t fp_utils_base64_encode(const uint8_t* input, uint32_t input_len,
+                                   char* output, uint32_t* output_len);
+fp_error_t fp_utils_base64_decode(const char* input, uint32_t input_len,
+                                   uint8_t* output, uint32_t* output_len);
+
+uint32_t fp_utils_popcount32(uint32_t value);
+uint32_t fp_utils_bit_scan_forward(uint32_t value);
+uint32_t fp_utils_bit_scan_reverse(uint32_t value);
+bool fp_utils_is_power_of_two(uint32_t value);
+uint32_t fp_utils_next_power_of_two(uint32_t value);
+
+int32_t fp_utils_strincmp(const char* a, const char* b, uint32_t n);
+void fp_utils_strtolower(char* str, uint32_t len);
+void fp_utils_strtoupper(char* str, uint32_t len);
+uint32_t fp_utils_strnlen_safe(const char* str, uint32_t max_len);
+
+uint32_t fp_utils_hash_fnv1a(const uint8_t* data, uint32_t length);
+uint32_t fp_utils_hash_djb2(const uint8_t* data, uint32_t length);
+
 #ifdef __cplusplus
 }
 #endif

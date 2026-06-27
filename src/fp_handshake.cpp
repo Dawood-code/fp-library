@@ -331,3 +331,182 @@ fp_error_t fp_handshake_process_step(fp_handshake_t* hs, const uint8_t* input,
 
     return err;
 }
+
+static uint32_t compute_handshake_key_material(const fp_handshake_t* hs,
+                                                uint8_t* key_material, uint32_t max_len)
+{
+    uint32_t pos = 0;
+    for (uint32_t i = 0; i < 8 && pos + 4 <= max_len; i++) {
+        uint32_t val = hs->nonce[i] ^ (hs->session_id * (i + 1));
+        key_material[pos++] = (uint8_t)(val & 0xFF);
+        key_material[pos++] = (uint8_t)((val >> 8) & 0xFF);
+        key_material[pos++] = (uint8_t)((val >> 16) & 0xFF);
+        key_material[pos++] = (uint8_t)((val >> 24) & 0xFF);
+    }
+    return pos;
+}
+
+fp_error_t fp_handshake_derive_session_keys(const fp_handshake_t* hs,
+                                             uint8_t* enc_key, uint32_t* enc_key_len,
+                                             uint8_t* mac_key, uint32_t* mac_key_len,
+                                             uint8_t* iv, uint32_t* iv_len)
+{
+    if (!hs || !enc_key || !enc_key_len || !mac_key || !mac_key_len || !iv || !iv_len)
+        return FP_ERR_INVALID_PARAM;
+
+    uint32_t key_material_size = 128;
+    uint8_t key_material[128];
+
+    uint32_t written = compute_handshake_key_material(hs, key_material, key_material_size);
+
+    uint32_t needed_enc = *enc_key_len;
+    uint32_t needed_mac = *mac_key_len;
+    uint32_t needed_iv = *iv_len;
+    uint32_t total_needed = needed_enc + needed_mac + needed_iv;
+
+    uint32_t avail = written < key_material_size ? written : key_material_size;
+    if (total_needed > avail)
+        return FP_ERR_BUF_TOO_SMALL;
+
+    uint32_t offset = 0;
+    memcpy(enc_key, key_material + offset, needed_enc);
+    offset += needed_enc;
+    memcpy(mac_key, key_material + offset, needed_mac);
+    offset += needed_mac;
+    memcpy(iv, key_material + offset, needed_iv);
+
+    return FP_OK;
+}
+
+fp_error_t fp_handshake_serialize_state(const fp_handshake_t* hs,
+                                         uint8_t* out, uint32_t* out_len)
+{
+    if (!hs || !out || !out_len)
+        return FP_ERR_INVALID_PARAM;
+
+    uint32_t needed = 64;
+    if (*out_len < needed) {
+        *out_len = needed;
+        return FP_ERR_BUF_TOO_SMALL;
+    }
+
+    uint32_t pos = 0;
+    memset(out, 0, needed);
+
+    out[pos++] = (uint8_t)(hs->version & 0xFF);
+    out[pos++] = (uint8_t)((hs->version >> 8) & 0xFF);
+    out[pos++] = (uint8_t)(hs->state & 0xFF);
+    out[pos++] = (uint8_t)(hs->auth_method & 0xFF);
+    out[pos++] = (uint8_t)(hs->keyex_method & 0xFF);
+    out[pos++] = (uint8_t)(hs->compression & 0xFF);
+    out[pos++] = (uint8_t)(hs->cipher & 0xFF);
+    out[pos++] = (uint8_t)(hs->step_count & 0xFF);
+
+    for (uint32_t i = 0; i < 8 && pos + 4 <= needed; i++) {
+        out[pos++] = (uint8_t)(hs->nonce[i] & 0xFF);
+        out[pos++] = (uint8_t)((hs->nonce[i] >> 8) & 0xFF);
+        out[pos++] = (uint8_t)((hs->nonce[i] >> 16) & 0xFF);
+        out[pos++] = (uint8_t)((hs->nonce[i] >> 24) & 0xFF);
+    }
+
+    out[pos++] = (uint8_t)(hs->session_id & 0xFF);
+    out[pos++] = (uint8_t)((hs->session_id >> 8) & 0xFF);
+    out[pos++] = (uint8_t)((hs->session_id >> 16) & 0xFF);
+    out[pos++] = (uint8_t)((hs->session_id >> 24) & 0xFF);
+
+    out[pos++] = hs->initiated ? 1 : 0;
+    out[pos++] = hs->verified ? 1 : 0;
+
+    *out_len = pos;
+    return FP_OK;
+}
+
+fp_error_t fp_handshake_deserialize_state(fp_handshake_t* hs,
+                                           const uint8_t* data, uint32_t length)
+{
+    if (!hs || !data)
+        return FP_ERR_INVALID_PARAM;
+
+    if (length < 48)
+        return FP_ERR_BUF_TOO_SMALL;
+
+    memset(hs, 0, sizeof(fp_handshake_t));
+
+    uint32_t pos = 0;
+    hs->version = (uint32_t)data[pos] | ((uint32_t)data[pos + 1] << 8); pos += 2;
+    hs->state = (fp_handshake_state_t)data[pos++];
+    hs->auth_method = (fp_auth_method_t)data[pos++];
+    hs->keyex_method = (fp_keyex_method_t)data[pos++];
+    hs->compression = (fp_compression_algo_t)data[pos++];
+    hs->cipher = (fp_cipher_algo_t)data[pos++];
+    hs->step_count = (uint32_t)data[pos++];
+
+    for (uint32_t i = 0; i < 8 && pos + 4 <= length; i++) {
+        hs->nonce[i] = (uint32_t)data[pos] |
+                        ((uint32_t)data[pos + 1] << 8) |
+                        ((uint32_t)data[pos + 2] << 16) |
+                        ((uint32_t)data[pos + 3] << 24);
+        pos += 4;
+    }
+
+    if (pos + 4 <= length) {
+        hs->session_id = (uint32_t)data[pos] |
+                          ((uint32_t)data[pos + 1] << 8) |
+                          ((uint32_t)data[pos + 2] << 16) |
+                          ((uint32_t)data[pos + 3] << 24);
+        pos += 4;
+    }
+
+    if (pos + 1 <= length) {
+        hs->initiated = data[pos] != 0;
+        hs->verified = data[pos + 1] != 0;
+    }
+
+    return FP_OK;
+}
+
+bool fp_handshake_needs_retry(const fp_handshake_t* hs)
+{
+    if (!hs)
+        return false;
+    return hs->state == FP_HANDSHAKE_FAILED && hs->retry_count < 3;
+}
+
+void fp_handshake_increment_retry(fp_handshake_t* hs)
+{
+    if (hs)
+        hs->retry_count++;
+}
+
+uint32_t fp_handshake_get_step(const fp_handshake_t* hs)
+{
+    return hs ? hs->step_count : 0;
+}
+
+fp_handshake_state_t fp_handshake_get_state(const fp_handshake_t* hs)
+{
+    return hs ? hs->state : FP_HANDSHAKE_FAILED;
+}
+
+bool fp_handshake_is_verified(const fp_handshake_t* hs)
+{
+    return hs && hs->verified;
+}
+
+const char* fp_handshake_state_string(fp_handshake_state_t state)
+{
+    switch (state) {
+    case FP_HANDSHAKE_INIT:           return "INIT";
+    case FP_HANDSHAKE_HELLO_SENT:     return "HELLO_SENT";
+    case FP_HANDSHAKE_HELLO_RECEIVED: return "HELLO_RECEIVED";
+    case FP_HANDSHAKE_AUTH_SENT:      return "AUTH_SENT";
+    case FP_HANDSHAKE_AUTH_RECEIVED:  return "AUTH_RECEIVED";
+    case FP_HANDSHAKE_KEYEX_SENT:     return "KEYEX_SENT";
+    case FP_HANDSHAKE_KEYEX_RECEIVED: return "KEYEX_RECEIVED";
+    case FP_HANDSHAKE_VERIFY_SENT:    return "VERIFY_SENT";
+    case FP_HANDSHAKE_VERIFY_RECEIVED:return "VERIFY_RECEIVED";
+    case FP_HANDSHAKE_COMPLETE:       return "COMPLETE";
+    case FP_HANDSHAKE_FAILED:         return "FAILED";
+    default:                          return "UNKNOWN";
+    }
+}

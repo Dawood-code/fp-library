@@ -79,6 +79,22 @@ fp_error_t fp_handshake_process_keyex(fp_handshake_t* hs, const uint8_t* data, u
 fp_error_t fp_handshake_complete(fp_handshake_t* hs, uint8_t* session_key, uint32_t* key_len);
 bool fp_handshake_is_complete(const fp_handshake_t* hs);
 
+fp_error_t fp_handshake_derive_session_keys(const fp_handshake_t* hs,
+                                             uint8_t* enc_key, uint32_t* enc_key_len,
+                                             uint8_t* mac_key, uint32_t* mac_key_len,
+                                             uint8_t* iv, uint32_t* iv_len);
+fp_error_t fp_handshake_serialize_state(const fp_handshake_t* hs,
+                                         uint8_t* out, uint32_t* out_len);
+fp_error_t fp_handshake_deserialize_state(fp_handshake_t* hs,
+                                           const uint8_t* data, uint32_t length);
+bool fp_handshake_needs_retry(const fp_handshake_t* hs);
+void fp_handshake_increment_retry(fp_handshake_t* hs);
+
+uint32_t fp_handshake_get_step(const fp_handshake_t* hs);
+fp_handshake_state_t fp_handshake_get_state(const fp_handshake_t* hs);
+bool fp_handshake_is_verified(const fp_handshake_t* hs);
+const char* fp_handshake_state_string(fp_handshake_state_t state);
+
 #ifdef __cplusplus
 }
 #endif

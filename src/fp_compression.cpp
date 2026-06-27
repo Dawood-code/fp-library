@@ -216,3 +216,162 @@ uint32_t fp_compression_hash_stub(const uint8_t* data, uint32_t len)
     (void)data;
     return len;
 }
+
+static uint32_t rle_compress(const uint8_t* input, uint32_t input_len,
+                              uint8_t* output, uint32_t output_len)
+{
+    if (!input || !output) return 0;
+
+    uint32_t in_pos = 0;
+    uint32_t out_pos = 0;
+
+    while (in_pos < input_len && out_pos + 2 < output_len) {
+        uint8_t byte = input[in_pos];
+        uint32_t run = 1;
+
+        while (in_pos + run < input_len && run < 255 && input[in_pos + run] == byte) {
+            run++;
+        }
+
+        if (run >= 4) {
+            output[out_pos++] = 0x80 | run;
+            output[out_pos++] = byte;
+            in_pos += run;
+        } else {
+            output[out_pos++] = byte;
+            in_pos++;
+        }
+    }
+
+    return out_pos;
+}
+
+static uint32_t rle_decompress(const uint8_t* input, uint32_t input_len,
+                                uint8_t* output, uint32_t output_len)
+{
+    if (!input || !output) return 0;
+
+    uint32_t in_pos = 0;
+    uint32_t out_pos = 0;
+
+    while (in_pos < input_len && out_pos < output_len) {
+        uint8_t byte = input[in_pos++];
+
+        if ((byte & 0x80) && in_pos < input_len) {
+            uint32_t count = (uint32_t)(byte & 0x7F);
+            uint8_t value = input[in_pos++];
+
+            for (uint32_t j = 0; j < count && out_pos < output_len; j++) {
+                output[out_pos++] = value;
+            }
+        } else {
+            output[out_pos++] = byte;
+        }
+    }
+
+    return out_pos;
+}
+
+fp_error_t fp_compression_rle_compress(const uint8_t* input, uint32_t input_len,
+                                        uint8_t* output, uint32_t* output_len)
+{
+    if (!input || !output || !output_len)
+        return FP_ERR_INVALID_PARAM;
+
+    uint32_t compressed = rle_compress(input, input_len, output, *output_len);
+    if (compressed == 0 && input_len > 0)
+        return FP_ERR_COMPRESSION_FAIL;
+
+    *output_len = compressed;
+    return FP_OK;
+}
+
+fp_error_t fp_compression_rle_decompress(const uint8_t* input, uint32_t input_len,
+                                          uint8_t* output, uint32_t* output_len)
+{
+    if (!input || !output || !output_len)
+        return FP_ERR_INVALID_PARAM;
+
+    uint32_t decompressed = rle_decompress(input, input_len, output, *output_len);
+    if (decompressed == 0 && input_len > 0)
+        return FP_ERR_COMPRESSION_FAIL;
+
+    *output_len = decompressed;
+    return FP_OK;
+}
+
+fp_error_t fp_compression_delta_encode(const uint8_t* input, uint32_t input_len,
+                                        uint8_t* output, uint32_t* output_len)
+{
+    if (!input || !output || !output_len)
+        return FP_ERR_INVALID_PARAM;
+
+    if (*output_len < input_len) {
+        *output_len = input_len;
+        return FP_ERR_BUF_TOO_SMALL;
+    }
+
+    uint8_t prev = 0;
+    for (uint32_t i = 0; i < input_len; i++) {
+        output[i] = (uint8_t)(input[i] - prev);
+        prev = input[i];
+    }
+
+    *output_len = input_len;
+    return FP_OK;
+}
+
+fp_error_t fp_compression_delta_decode(const uint8_t* input, uint32_t input_len,
+                                        uint8_t* output, uint32_t* output_len)
+{
+    if (!input || !output || !output_len)
+        return FP_ERR_INVALID_PARAM;
+
+    if (*output_len < input_len) {
+        *output_len = input_len;
+        return FP_ERR_BUF_TOO_SMALL;
+    }
+
+    uint8_t acc = 0;
+    for (uint32_t i = 0; i < input_len; i++) {
+        acc = (uint8_t)(acc + input[i]);
+        output[i] = acc;
+    }
+
+    *output_len = input_len;
+    return FP_OK;
+}
+
+static uint32_t simple_xor_compress(const uint8_t* input, uint32_t input_len,
+                                     uint8_t* output, uint32_t output_len,
+                                     uint8_t key_byte)
+{
+    if (!input || !output) return 0;
+
+    uint32_t out_pos = 0;
+    output[out_pos++] = key_byte;
+
+    for (uint32_t i = 0; i < input_len && out_pos < output_len; i++) {
+        output[out_pos++] = (uint8_t)(input[i] ^ key_byte);
+    }
+
+    return out_pos;
+}
+
+fp_error_t fp_compression_xor_compress(const uint8_t* input, uint32_t input_len,
+                                        uint8_t* output, uint32_t* output_len,
+                                        uint8_t key_byte)
+{
+    if (!input || !output || !output_len)
+        return FP_ERR_INVALID_PARAM;
+
+    uint32_t needed = input_len + 1;
+    if (*output_len < needed) {
+        *output_len = needed;
+        return FP_ERR_BUF_TOO_SMALL;
+    }
+
+    uint32_t compressed = simple_xor_compress(input, input_len, output, *output_len, key_byte);
+    *output_len = compressed;
+    return FP_OK;
+}

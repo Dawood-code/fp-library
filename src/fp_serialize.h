@@ -89,6 +89,25 @@ uint32_t fp_serialize_written(const fp_serialize_state_t* state);
 bool fp_deserialize_validate_crc(const fp_deserialize_state_t* state);
 void fp_serialize_append_crc(fp_serialize_state_t* state);
 
+fp_error_t fp_serialize_varint_encode(fp_serialize_state_t* state, uint64_t value);
+fp_error_t fp_serialize_varint_decode(fp_deserialize_state_t* state, uint64_t* value_out);
+uint32_t fp_serialize_varint_encoded_size(uint64_t value);
+
+fp_error_t fp_serialize_pack_fields(fp_serialize_state_t* state,
+                                     const uint8_t* values, const uint8_t* widths,
+                                     uint32_t count);
+fp_error_t fp_serialize_unpack_fields(fp_deserialize_state_t* state,
+                                       uint8_t* values, const uint8_t* widths,
+                                       uint32_t count);
+
+bool fp_serialize_layout_has_field(const fp_struct_layout_t* layout, const char* name);
+fp_error_t fp_serialize_layout_version(fp_struct_layout_t* layout, uint32_t version);
+
+void fp_serialize_state_rewind(fp_serialize_state_t* state);
+void fp_deserialize_state_rewind(fp_deserialize_state_t* state);
+bool fp_deserialize_state_has_more(const fp_deserialize_state_t* state);
+uint32_t fp_serialize_state_remaining_capacity(const fp_serialize_state_t* state);
+
 #ifdef __cplusplus
 }
 #endif

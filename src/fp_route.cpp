@@ -270,3 +270,95 @@ void fp_route_purge_stale(fp_route_table_t* table, uint32_t max_age)
         }
     }
 }
+
+fp_error_t fp_route_get_next_hop(const fp_route_table_t* table, uint32_t destination,
+                                   uint32_t* next_hop, uint32_t* session_id)
+{
+    if (!table || !next_hop)
+        return FP_ERR_INVALID_PARAM;
+
+    fp_route_entry_t* entry = fp_route_find((fp_route_table_t*)table, destination);
+    if (!entry || entry->status == FP_ROUTE_DOWN)
+        return FP_ERR_NOT_FOUND;
+
+    *next_hop = entry->next_hop_id;
+    if (session_id)
+        *session_id = entry->session_id;
+
+    return FP_OK;
+}
+
+uint32_t fp_route_count(const fp_route_table_t* table)
+{
+    if (!table)
+        return 0;
+    return table->entry_count;
+}
+
+uint32_t fp_route_count_by_type(const fp_route_table_t* table, fp_route_type_t type)
+{
+    if (!table)
+        return 0;
+
+    uint32_t count = 0;
+    for (uint32_t i = 0; i < FP_ROUTE_TABLE_SIZE; i++) {
+        fp_route_entry_t* entry = table->table[i];
+        while (entry) {
+            if (entry->route_type == type)
+                count++;
+            entry = entry->next;
+        }
+    }
+    return count;
+}
+
+fp_error_t fp_route_batch_update(fp_route_table_t* table, const uint8_t* data,
+                                  uint32_t length)
+{
+    if (!table || !data)
+        return FP_ERR_INVALID_PARAM;
+
+    uint32_t offset = 0;
+    while (offset + 16 <= length) {
+        uint32_t dest = (uint32_t)data[offset] |
+                         ((uint32_t)data[offset + 1] << 8) |
+                         ((uint32_t)data[offset + 2] << 16) |
+                         ((uint32_t)data[offset + 3] << 24);
+        uint32_t next = (uint32_t)data[offset + 4] |
+                         ((uint32_t)data[offset + 5] << 8) |
+                         ((uint32_t)data[offset + 6] << 16) |
+                         ((uint32_t)data[offset + 7] << 24);
+        uint32_t sid = (uint32_t)data[offset + 8] |
+                        ((uint32_t)data[offset + 9] << 8) |
+                        ((uint32_t)data[offset + 10] << 16) |
+                        ((uint32_t)data[offset + 11] << 24);
+        uint32_t met = (uint32_t)data[offset + 12] |
+                        ((uint32_t)data[offset + 13] << 8) |
+                        ((uint32_t)data[offset + 14] << 16) |
+                        ((uint32_t)data[offset + 15] << 24);
+        uint32_t type = (met >> 24) & 0x0F;
+        met = met & 0x00FFFFFF;
+
+        fp_route_add(table, dest, next, sid, (fp_route_type_t)type, met);
+        offset += 16;
+    }
+
+    return offset > 0 ? FP_OK : FP_ERR_NOT_FOUND;
+}
+
+void fp_route_list_all(const fp_route_table_t* table,
+                        uint32_t* destinations, uint32_t* count)
+{
+    if (!table || !destinations || !count)
+        return;
+
+    uint32_t idx = 0;
+    for (uint32_t i = 0; i < FP_ROUTE_TABLE_SIZE && idx < *count; i++) {
+        fp_route_entry_t* entry = table->table[i];
+        while (entry && idx < *count) {
+            destinations[idx++] = entry->destination_id;
+            entry = entry->next;
+        }
+    }
+    *count = idx;
+}

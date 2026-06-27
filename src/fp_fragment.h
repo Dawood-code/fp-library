@@ -22,6 +22,14 @@ void fp_fragment_free_group(fp_fragment_group_t* group);
 
 void fp_fragment_tick(void);
 
+uint32_t fp_fragment_count_groups(void);
+uint32_t fp_fragment_count_pending(void);
+fp_error_t fp_fragment_get_group_info(uint32_t session_id, uint32_t message_id,
+                                       uint32_t* total, uint32_t* received,
+                                       uint32_t* size);
+fp_error_t fp_fragment_cancel_group(uint32_t session_id, uint32_t message_id);
+void fp_fragment_reset(void);
+
 #ifdef __cplusplus
 }
 #endif

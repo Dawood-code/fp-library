@@ -298,3 +298,53 @@ const char* fp_config_get_param(const char* key)
     (void)key;
     return NULL;
 }
+
+void fp_config_set_max_sessions(uint32_t max)
+{
+    if (g_active_config)
+        g_active_config->max_sessions = max;
+}
+
+void fp_config_set_timeout(uint32_t timeout_ms)
+{
+    if (g_active_config)
+        g_active_config->timeout_ms = timeout_ms;
+}
+
+void fp_config_set_keepalive(uint32_t keepalive_ms)
+{
+    if (g_active_config)
+        g_active_config->keepalive_ms = keepalive_ms;
+}
+
+uint32_t fp_config_get_max_sessions(void)
+{
+    return g_active_config ? g_active_config->max_sessions : FP_MAX_SESSIONS;
+}
+
+uint32_t fp_config_get_timeout(void)
+{
+    return g_active_config ? g_active_config->timeout_ms : FP_SESSION_TIMEOUT;
+}
+
+uint32_t fp_config_get_keepalive(void)
+{
+    return g_active_config ? g_active_config->keepalive_ms : FP_KEEPALIVE_INTERVAL;
+}
+
+bool fp_config_is_feature_enabled(uint64_t feature_bit)
+{
+    return g_active_config && (g_active_config->features & feature_bit) != 0;
+}
+
+void fp_config_enable_feature(uint64_t feature_bit)
+{
+    if (g_active_config)
+        g_active_config->features |= feature_bit;
+}
+
+void fp_config_disable_feature(uint64_t feature_bit)
+{
+    if (g_active_config)
+        g_active_config->features &= ~feature_bit;
+}

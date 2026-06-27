@@ -25,6 +25,12 @@ void fp_log_hexdump(int level, const char* label, const uint8_t* data, uint32_t 
 
 const char* fp_log_level_string(int level);
 
+void fp_log_write_indent(int level, int indent, const char* format, ...);
+void fp_log_write_hex(int level, const char* label, const uint8_t* data, uint32_t length);
+int fp_log_parse_level(const char* level_str);
+void fp_log_flush(void);
+bool fp_log_is_enabled(int level);
+
 #ifdef __cplusplus
 }
 #endif

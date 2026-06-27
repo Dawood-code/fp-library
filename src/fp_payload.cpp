@@ -280,3 +280,158 @@ uint32_t fp_payload_calc_checksum(const fp_payload_entry_t* entry)
     }
     return sum;
 }
+
+fp_error_t fp_payload_split(fp_payload_group_t* group, uint32_t index,
+                             uint32_t split_offset, fp_payload_group_t* out_group)
+{
+    if (!group || !out_group || index >= group->payload_count)
+        return FP_ERR_INVALID_PARAM;
+
+    fp_payload_entry_t* entry = &group->payloads[index];
+    if (split_offset >= entry->length)
+        return FP_ERR_INVALID_PARAM;
+
+    fp_error_t err = fp_payload_group_init(out_group, 2);
+    if (err != FP_OK)
+        return err;
+
+    err = fp_payload_add(out_group, entry->id, entry->type,
+                          entry->data, split_offset);
+    if (err != FP_OK) {
+        fp_payload_group_free(out_group);
+        return err;
+    }
+
+    err = fp_payload_add(out_group, entry->id + 1, entry->type,
+                          entry->data + split_offset,
+                          entry->length - split_offset);
+    if (err != FP_OK) {
+        fp_payload_group_free(out_group);
+        return err;
+    }
+
+    return FP_OK;
+}
+
+fp_error_t fp_payload_merge(fp_payload_group_t* group, uint32_t index_a, uint32_t index_b)
+{
+    if (!group || index_a >= group->payload_count || index_b >= group->payload_count)
+        return FP_ERR_INVALID_PARAM;
+
+    if (index_a == index_b)
+        return FP_ERR_INVALID_PARAM;
+
+    fp_payload_entry_t* a = &group->payloads[index_a];
+    fp_payload_entry_t* b = &group->payloads[index_b];
+
+    if (a->type != b->type)
+        return FP_ERR_INVALID_PARAM;
+
+    uint32_t merged_len = a->length + b->length;
+    uint8_t* merged = (uint8_t*)malloc(merged_len);
+    if (!merged)
+        return FP_ERR_OUT_OF_MEMORY;
+
+    memcpy(merged, a->data, a->length);
+    memcpy(merged + a->length, b->data, b->length);
+
+    free(a->data);
+    a->data = merged;
+    a->length = merged_len;
+
+    fp_payload_remove(group, index_b);
+    return FP_OK;
+}
+
+uint32_t fp_payload_total_size(const fp_payload_group_t* group)
+{
+    if (!group)
+        return 0;
+
+    uint32_t total = 0;
+    for (uint32_t i = 0; i < group->payload_count; i++) {
+        total += group->payloads[i].length;
+    }
+    return total;
+}
+
+fp_error_t fp_payload_duplicate(const fp_payload_entry_t* entry, fp_payload_entry_t** out)
+{
+    if (!entry || !out)
+        return FP_ERR_INVALID_PARAM;
+
+    fp_payload_entry_t* copy = (fp_payload_entry_t*)calloc(1, sizeof(fp_payload_entry_t));
+    if (!copy)
+        return FP_ERR_OUT_OF_MEMORY;
+
+    copy->id = entry->id;
+    copy->type = entry->type;
+    copy->length = entry->length;
+    copy->flags = entry->flags;
+    copy->owned = true;
+    copy->freed = false;
+    copy->next = NULL;
+
+    if (entry->length > 0 && entry->data) {
+        copy->data = (uint8_t*)malloc(entry->length);
+        if (!copy->data) {
+            free(copy);
+            return FP_ERR_OUT_OF_MEMORY;
+        }
+        memcpy(copy->data, entry->data, entry->length);
+    } else {
+        copy->data = NULL;
+    }
+
+    *out = copy;
+    return FP_OK;
+}
+
+fp_error_t fp_payload_find_by_type(const fp_payload_group_t* group, uint32_t type,
+                                    uint32_t* indices, uint32_t* count)
+{
+    if (!group || !indices || !count)
+        return FP_ERR_INVALID_PARAM;
+
+    uint32_t found = 0;
+    for (uint32_t i = 0; i < group->payload_count && found < *count; i++) {
+        if (group->payloads[i].type == type) {
+            indices[found++] = i;
+        }
+    }
+
+    *count = found;
+    return found > 0 ? FP_OK : FP_ERR_NOT_FOUND;
+}
+
+void fp_payload_sort_by_id(fp_payload_group_t* group)
+{
+    if (!group || group->payload_count < 2)
+        return;
+
+    for (uint32_t i = 0; i < group->payload_count - 1; i++) {
+        for (uint32_t j = 0; j < group->payload_count - i - 1; j++) {
+            if (group->payloads[j].id > group->payloads[j + 1].id) {
+                fp_payload_entry_t tmp = group->payloads[j];
+                group->payloads[j] = group->payloads[j + 1];
+                group->payloads[j + 1] = tmp;
+            }
+        }
+    }
+}
+
+void fp_payload_sort_by_type(fp_payload_group_t* group)
+{
+    if (!group || group->payload_count < 2)
+        return;
+
+    for (uint32_t i = 0; i < group->payload_count - 1; i++) {
+        for (uint32_t j = 0; j < group->payload_count - i - 1; j++) {
+            if (group->payloads[j].type > group->payloads[j + 1].type) {
+                fp_payload_entry_t tmp = group->payloads[j];
+                group->payloads[j] = group->payloads[j + 1];
+                group->payloads[j + 1] = tmp;
+            }
+        }
+    }
+}

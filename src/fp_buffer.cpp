@@ -122,3 +122,111 @@ fp_error_t fp_buffer_ensure_capacity(fp_buffer_t* buf, uint32_t needed)
     buf->capacity = new_cap;
     return FP_OK;
 }
+
+fp_error_t fp_buffer_copy(fp_buffer_t* dest, const fp_buffer_t* src)
+{
+    if (!dest || !src)
+        return FP_ERR_INVALID_PARAM;
+
+    fp_error_t err = fp_buffer_init(dest, src->capacity);
+    if (err != FP_OK)
+        return err;
+
+    if (src->length > 0) {
+        memcpy(dest->data, src->data, src->length);
+        dest->length = src->length;
+    }
+
+    dest->offset = 0;
+    return FP_OK;
+}
+
+fp_error_t fp_buffer_append(fp_buffer_t* dest, const fp_buffer_t* src)
+{
+    if (!dest || !src)
+        return FP_ERR_INVALID_PARAM;
+
+    return fp_buffer_write(dest, src->data + src->offset,
+                           fp_buffer_remaining(src));
+}
+
+fp_error_t fp_buffer_advance(fp_buffer_t* buf, uint32_t count)
+{
+    if (!buf)
+        return FP_ERR_INVALID_PARAM;
+
+    if (buf->offset + count > buf->length)
+        return FP_ERR_BUF_TOO_SMALL;
+
+    buf->offset += count;
+    return FP_OK;
+}
+
+fp_error_t fp_buffer_peek(const fp_buffer_t* buf, uint8_t* out, uint32_t length)
+{
+    if (!buf || !out)
+        return FP_ERR_INVALID_PARAM;
+
+    if (buf->offset + length > buf->length)
+        return FP_ERR_BUF_TOO_SMALL;
+
+    memcpy(out, buf->data + buf->offset, length);
+    return FP_OK;
+}
+
+fp_error_t fp_buffer_fill(fp_buffer_t* buf, uint8_t byte, uint32_t count)
+{
+    if (!buf)
+        return FP_ERR_INVALID_PARAM;
+
+    uint32_t needed = buf->length + count;
+    if (needed > buf->capacity) {
+        fp_error_t err = fp_buffer_resize(buf, needed);
+        if (err != FP_OK)
+            return err;
+    }
+
+    memset(buf->data + buf->length, byte, count);
+    buf->length += count;
+    return FP_OK;
+}
+
+void fp_buffer_compact(fp_buffer_t* buf)
+{
+    if (!buf || buf->offset == 0)
+        return;
+
+    uint32_t remaining = fp_buffer_remaining(buf);
+    if (remaining > 0 && buf->offset > 0) {
+        memmove(buf->data, buf->data + buf->offset, remaining);
+    }
+    buf->length = remaining;
+    buf->offset = 0;
+}
+
+uint32_t fp_buffer_capacity(const fp_buffer_t* buf)
+{
+    return buf ? buf->capacity : 0;
+}
+
+bool fp_buffer_empty(const fp_buffer_t* buf)
+{
+    return !buf || buf->length == 0;
+}
+
+uint8_t* fp_buffer_data_at(const fp_buffer_t* buf, uint32_t offset)
+{
+    if (!buf || offset >= buf->length)
+        return NULL;
+    return buf->data + offset;
+}
+
+bool fp_buffer_has_data(const fp_buffer_t* buf)
+{
+    return buf && buf->length > 0 && buf->offset < buf->length;
+}
+
+uint32_t fp_buffer_offset(const fp_buffer_t* buf)
+{
+    return buf ? buf->offset : 0;
+}

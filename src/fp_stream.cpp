@@ -308,3 +308,89 @@ void fp_stream_purge_session(uint32_t session_id)
         }
     }
 }
+
+uint32_t fp_stream_count_chunks(uint32_t session_id)
+{
+    for (uint32_t i = 0; i < g_stream_count; i++) {
+        if (g_streams[i].session_id == session_id)
+            return g_streams[i].chunk_count;
+    }
+    return 0;
+}
+
+uint32_t fp_stream_total_chunks(void)
+{
+    uint32_t total = 0;
+    for (uint32_t i = 0; i < g_stream_count; i++)
+        total += g_streams[i].chunk_count;
+    return total;
+}
+
+uint32_t fp_stream_count_sessions(void)
+{
+    return g_stream_count;
+}
+
+void fp_stream_defragment(fp_stream_chunk_t* chunk)
+{
+    if (!chunk)
+        return;
+
+    fp_stream_chunk_t* current = chunk;
+    while (current) {
+        if (current->absorbed && current->data) {
+            free(current->data);
+            current->data = NULL;
+            current->length = 0;
+        }
+        current = current->next;
+    }
+}
+
+uint32_t fp_stream_available_data(uint32_t session_id)
+{
+    fp_session_stream_t* stream = NULL;
+    for (uint32_t i = 0; i < g_stream_count; i++) {
+        if (g_streams[i].session_id == session_id) {
+            stream = &g_streams[i];
+            break;
+        }
+    }
+    if (!stream) return 0;
+
+    uint32_t total = 0;
+    fp_stream_chunk_t* c = stream->chunks;
+    while (c) {
+        if (!c->processed)
+            total += c->length;
+        c = c->next;
+    }
+    return total;
+}
+
+bool fp_stream_has_gaps(uint32_t session_id, uint32_t stream_id)
+{
+    (void)stream_id;
+
+    fp_session_stream_t* stream = NULL;
+    for (uint32_t i = 0; i < g_stream_count; i++) {
+        if (g_streams[i].session_id == session_id) {
+            stream = &g_streams[i];
+            break;
+        }
+    }
+    if (!stream) return false;
+
+    if (stream->chunk_count < 2) return false;
+
+    uint32_t prev_end = 0;
+    bool first = true;
+    fp_stream_chunk_t* c = stream->chunks;
+    while (c) {
+        if (!first && c->sequence_start > prev_end) return true;
+        if (c->sequence_end > prev_end) prev_end = c->sequence_end;
+        first = false;
+        c = c->next;
+    }
+    return false;
+}

@@ -266,3 +266,101 @@ uint32_t fp_metrics_metric_count(const fp_metrics_collector_t* metrics)
         return 0;
     return metrics->counter_count;
 }
+
+void fp_metrics_snapshot(fp_metrics_collector_t* metrics, fp_metrics_collector_t* snapshot)
+{
+    if (!metrics || !snapshot)
+        return;
+    memcpy(snapshot, metrics, sizeof(fp_metrics_collector_t));
+}
+
+void fp_metrics_compute_delta(const fp_metrics_collector_t* current,
+                               const fp_metrics_collector_t* previous,
+                               fp_metrics_collector_t* delta)
+{
+    if (!current || !previous || !delta)
+        return;
+
+    memcpy(delta, current, sizeof(fp_metrics_collector_t));
+
+    delta->total_packets_received = current->total_packets_received - previous->total_packets_received;
+    delta->total_packets_sent = current->total_packets_sent - previous->total_packets_sent;
+    delta->total_bytes_received = current->total_bytes_received - previous->total_bytes_received;
+    delta->total_bytes_sent = current->total_bytes_sent - previous->total_bytes_sent;
+    delta->total_errors = current->total_errors - previous->total_errors;
+    delta->total_sessions_created = current->total_sessions_created - previous->total_sessions_created;
+    delta->total_sessions_destroyed = current->total_sessions_destroyed - previous->total_sessions_destroyed;
+    delta->total_fragments_received = current->total_fragments_received - previous->total_fragments_received;
+    delta->total_fragments_reassembled = current->total_fragments_reassembled - previous->total_fragments_reassembled;
+    delta->total_fragments_lost = current->total_fragments_lost - previous->total_fragments_lost;
+    delta->total_decoder_errors = current->total_decoder_errors - previous->total_decoder_errors;
+    delta->total_security_errors = current->total_security_errors - previous->total_security_errors;
+    delta->total_compression_errors = current->total_compression_errors - previous->total_compression_errors;
+    delta->total_checksum_errors = current->total_checksum_errors - previous->total_checksum_errors;
+    delta->total_timeout_events = current->total_timeout_events - previous->total_timeout_events;
+    delta->total_keepalive_sent = current->total_keepalive_sent - previous->total_keepalive_sent;
+    delta->total_keepalive_timeout = current->total_keepalive_timeout - previous->total_keepalive_timeout;
+
+    for (uint32_t i = 0; i < current->counter_count && i < previous->counter_count; i++) {
+        delta->counters[i].value = current->counters[i].value - previous->counters[i].value;
+        delta->counters[i].sum = current->counters[i].sum - previous->counters[i].sum;
+        delta->counters[i].count = current->counters[i].count - previous->counters[i].count;
+    }
+}
+
+double fp_metrics_calculate_avg(const fp_metrics_collector_t* metrics, uint32_t id)
+{
+    if (!metrics || id >= metrics->counter_count)
+        return 0.0;
+
+    const fp_metric_t* m = &metrics->counters[id];
+    if (m->count == 0)
+        return 0.0;
+
+    return (double)m->sum / (double)m->count;
+}
+
+uint64_t fp_metrics_min(const fp_metrics_collector_t* metrics, uint32_t id)
+{
+    if (!metrics || id >= metrics->counter_count)
+        return 0;
+    return metrics->counters[id].min;
+}
+
+uint64_t fp_metrics_max(const fp_metrics_collector_t* metrics, uint32_t id)
+{
+    if (!metrics || id >= metrics->counter_count)
+        return 0;
+    return metrics->counters[id].max;
+}
+
+uint64_t fp_metrics_count(const fp_metrics_collector_t* metrics, uint32_t id)
+{
+    if (!metrics || id >= metrics->counter_count)
+        return 0;
+    return metrics->counters[id].count;
+}
+
+void fp_metrics_log_summary(const fp_metrics_collector_t* metrics, int log_level)
+{
+    if (!metrics)
+        return;
+
+    fp_log_write_fmt(log_level, "=== Fenir Protocol Metrics Summary ===");
+    fp_log_write_fmt(log_level, "Packets: %llu received, %llu sent, %llu bytes in, %llu bytes out",
+                     metrics->total_packets_received, metrics->total_packets_sent,
+                     metrics->total_bytes_received, metrics->total_bytes_sent);
+    fp_log_write_fmt(log_level, "Sessions: %llu created, %llu destroyed",
+                     metrics->total_sessions_created, metrics->total_sessions_destroyed);
+    fp_log_write_fmt(log_level, "Fragments: %llu received, %llu reassembled, %llu lost",
+                     metrics->total_fragments_received, metrics->total_fragments_reassembled,
+                     metrics->total_fragments_lost);
+    fp_log_write_fmt(log_level, "Errors: %llu total (%llu decoder, %llu security, %llu compression, %llu checksum)",
+                     metrics->total_errors, metrics->total_decoder_errors,
+                     metrics->total_security_errors, metrics->total_compression_errors,
+                     metrics->total_checksum_errors);
+    fp_log_write_fmt(log_level, "Timeouts: %llu, Keepalive: %llu sent, %llu timeout",
+                     metrics->total_timeout_events, metrics->total_keepalive_sent,
+                     metrics->total_keepalive_timeout);
+    fp_log_write_fmt(log_level, "=== End Metrics ===");
+}

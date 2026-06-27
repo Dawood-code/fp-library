@@ -296,3 +296,74 @@ void fp_fragment_collect_expired(void)
 {
     fp_fragment_tick();
 }
+
+uint32_t fp_fragment_count_groups(void)
+{
+    return g_fragment_group_count;
+}
+
+uint32_t fp_fragment_count_pending(void)
+{
+    uint32_t pending = 0;
+    fp_fragment_group_t* g = g_fragment_groups;
+    while (g) {
+        if (!fp_fragment_is_complete(g))
+            pending++;
+        g = g->next;
+    }
+    return pending;
+}
+
+fp_error_t fp_fragment_get_group_info(uint32_t session_id, uint32_t message_id,
+                                       uint32_t* total, uint32_t* received,
+                                       uint32_t* size)
+{
+    (void)session_id;
+
+    fp_fragment_group_t* g = fp_fragment_find_group(session_id, message_id);
+    if (!g)
+        return FP_ERR_NOT_FOUND;
+
+    if (total) *total = g->fragment_count;
+    if (received) *received = g->received_count;
+    if (size) *size = g->reassembly_len;
+
+    return FP_OK;
+}
+
+fp_error_t fp_fragment_cancel_group(uint32_t session_id, uint32_t message_id)
+{
+    (void)session_id;
+
+    fp_fragment_group_t* prev = NULL;
+    fp_fragment_group_t* g = g_fragment_groups;
+
+    while (g) {
+        if (g->message_id == message_id) {
+            if (prev)
+                prev->next = g->next;
+            else
+                g_fragment_groups = g->next;
+
+            fp_fragment_free_group(g);
+            g_fragment_group_count--;
+            return FP_OK;
+        }
+        prev = g;
+        g = g->next;
+    }
+
+    return FP_ERR_NOT_FOUND;
+}
+
+void fp_fragment_reset(void)
+{
+    fp_fragment_group_t* g = g_fragment_groups;
+    while (g) {
+        fp_fragment_group_t* next = g->next;
+        fp_fragment_free_group(g);
+        g = next;
+    }
+    g_fragment_groups = NULL;
+    g_fragment_group_count = 0;
+}

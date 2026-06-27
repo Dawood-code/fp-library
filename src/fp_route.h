@@ -68,6 +68,15 @@ fp_error_t fp_route_maintain(fp_route_table_t* table);
 uint32_t fp_route_hash(uint32_t destination);
 void fp_route_purge_stale(fp_route_table_t* table, uint32_t max_age);
 
+fp_error_t fp_route_get_next_hop(const fp_route_table_t* table, uint32_t destination,
+                                   uint32_t* next_hop, uint32_t* session_id);
+uint32_t fp_route_count(const fp_route_table_t* table);
+uint32_t fp_route_count_by_type(const fp_route_table_t* table, fp_route_type_t type);
+fp_error_t fp_route_batch_update(fp_route_table_t* table, const uint8_t* data,
+                                  uint32_t length);
+void fp_route_list_all(const fp_route_table_t* table,
+                        uint32_t* destinations, uint32_t* count);
+
 #ifdef __cplusplus
 }
 #endif

@@ -346,3 +346,79 @@ fp_error_t fp_session_buffer_write(uint32_t session_id, const uint8_t* data, uin
     session->last_activity = 1000;
     return FP_OK;
 }
+
+uint32_t fp_session_count(void)
+{
+    return g_session_count;
+}
+
+uint32_t fp_session_count_by_state(fp_session_state_t state)
+{
+    uint32_t count = 0;
+    for (uint32_t i = 0; i < FP_HASH_TABLE_SIZE; i++) {
+        fp_session_t* s = g_session_table[i];
+        while (s) {
+            if (s->state == state)
+                count++;
+            s = s->next;
+        }
+    }
+    return count;
+}
+
+uint32_t fp_session_next_id(void)
+{
+    return g_next_session_id;
+}
+
+fp_error_t fp_session_set_state(uint32_t session_id, fp_session_state_t state)
+{
+    fp_session_t* session = fp_session_lookup(session_id);
+    if (!session)
+        return FP_ERR_NOT_FOUND;
+    session->state = state;
+    return FP_OK;
+}
+
+fp_session_state_t fp_session_get_state(uint32_t session_id)
+{
+    fp_session_t* session = fp_session_lookup(session_id);
+    if (!session)
+        return FP_SESSION_CLOSED;
+    return session->state;
+}
+
+bool fp_session_exists(uint32_t session_id)
+{
+    return fp_session_lookup(session_id) != NULL;
+}
+
+void fp_session_foreach(void (*callback)(fp_session_t* session, void* user_data), void* user_data)
+{
+    if (!callback)
+        return;
+
+    for (uint32_t i = 0; i < FP_HASH_TABLE_SIZE; i++) {
+        fp_session_t* s = g_session_table[i];
+        while (s) {
+            fp_session_t* next = s->next;
+            callback(s, user_data);
+            s = next;
+        }
+    }
+}
+
+fp_error_t fp_session_set_user_data(uint32_t session_id, void* user_data)
+{
+    fp_session_t* session = fp_session_lookup(session_id);
+    if (!session)
+        return FP_ERR_NOT_FOUND;
+    session->user_data = user_data;
+    return FP_OK;
+}
+
+void* fp_session_get_user_data(uint32_t session_id)
+{
+    fp_session_t* session = fp_session_lookup(session_id);
+    return session ? session->user_data : NULL;
+}

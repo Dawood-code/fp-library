@@ -1,4 +1,5 @@
 #include "fp_log.h"
+#include "fp_utils.h"
 #include <stdlib.h>
 #include <string.h>
 #include <stdio.h>
@@ -154,4 +155,76 @@ void fp_log_hexdump(int level, const char* label, const uint8_t* data, uint32_t 
 
     buf[pos] = '\0';
     fp_log_write_fmt(level, "%s", buf);
+}
+
+void fp_log_write_indent(int level, int indent, const char* format, ...)
+{
+    if (!format || level > g_log_level)
+        return;
+
+    char indented_buf[FP_LOG_BUF_SIZE];
+    uint32_t pos = 0;
+
+    for (int i = 0; i < indent && pos < FP_LOG_BUF_SIZE - 2; i++) {
+        indented_buf[pos++] = ' ';
+        indented_buf[pos++] = ' ';
+    }
+
+    va_list args;
+    va_start(args, format);
+    int written = vsnprintf(indented_buf + pos, sizeof(indented_buf) - pos, format, args);
+    va_end(args);
+
+    if (written > 0) {
+        fp_log_write_fmt(level, "%s", indented_buf);
+    }
+}
+
+void fp_log_write_hex(int level, const char* label, const uint8_t* data, uint32_t length)
+{
+    if (!label || !data || level > g_log_level)
+        return;
+
+    char buf[FP_LOG_BUF_SIZE];
+    uint32_t pos = 0;
+
+    pos += (uint32_t)snprintf(buf + pos, sizeof(buf) - pos, "%s: ", label);
+
+    uint32_t max_display = length < 64 ? length : 64;
+    for (uint32_t i = 0; i < max_display && pos < sizeof(buf) - 4; i++) {
+        int n = snprintf(buf + pos, sizeof(buf) - pos, "%02X ", data[i]);
+        if (n > 0) pos += (uint32_t)n;
+    }
+
+    if (length > max_display && pos < sizeof(buf) - 8) {
+        pos += (uint32_t)snprintf(buf + pos, sizeof(buf) - pos, "... (%u more)", length - max_display);
+    }
+
+    buf[pos] = '\0';
+    fp_log_write_fmt(level, "%s", buf);
+}
+
+int fp_log_parse_level(const char* level_str)
+{
+    if (!level_str) return FP_LOG_LEVEL_INFO;
+
+    if (fp_utils_strincmp(level_str, "NONE", 4) == 0) return FP_LOG_LEVEL_NONE;
+    if (fp_utils_strincmp(level_str, "ERROR", 5) == 0) return FP_LOG_LEVEL_ERROR;
+    if (fp_utils_strincmp(level_str, "WARN", 4) == 0) return FP_LOG_LEVEL_WARN;
+    if (fp_utils_strincmp(level_str, "INFO", 4) == 0) return FP_LOG_LEVEL_INFO;
+    if (fp_utils_strincmp(level_str, "DEBUG", 5) == 0) return FP_LOG_LEVEL_DEBUG;
+    if (fp_utils_strincmp(level_str, "TRACE", 5) == 0) return FP_LOG_LEVEL_TRACE;
+
+    return FP_LOG_LEVEL_INFO;
+}
+
+void fp_log_flush(void)
+{
+    fflush(stdout);
+    fflush(stderr);
+}
+
+bool fp_log_is_enabled(int level)
+{
+    return level <= g_log_level;
 }

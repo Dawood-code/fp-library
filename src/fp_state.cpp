@@ -262,3 +262,172 @@ void fp_state_machine_process_deferred(fp_state_machine_t* fsm, void* context)
         fp_state_machine_dispatch(fsm, context, fsm->event_history[i], NULL);
     }
 }
+
+fp_error_t fp_state_machine_add_state(fp_state_machine_t* fsm, fp_state_id_t id,
+                                       const char* name, fp_entry_fn_t entry,
+                                       fp_exit_fn_t exit, uint32_t flags)
+{
+    if (!fsm || id >= FP_STATE_MAX_STATES)
+        return FP_ERR_INVALID_PARAM;
+
+    if (id >= fsm->state_count) {
+        uint32_t needed = id + 1;
+        if (needed > FP_STATE_MAX_STATES)
+            return FP_ERR_INVALID_PARAM;
+
+        fsm->state_count = needed;
+    }
+
+    fsm->states[id].id = id;
+    fsm->states[id].name = name;
+    fsm->states[id].entry_handler = entry;
+    fsm->states[id].exit_handler = exit;
+    fsm->states[id].flags = flags;
+    fsm->states[id].timeout_ms = 0;
+
+    return FP_OK;
+}
+
+uint32_t fp_state_machine_count_transitions(const fp_state_machine_t* fsm,
+                                             fp_state_id_t source)
+{
+    if (!fsm)
+        return 0;
+
+    uint32_t count = 0;
+    for (uint32_t i = 0; i < fsm->transition_count; i++) {
+        if (fsm->transitions[i].source == source ||
+            fsm->transitions[i].source == FP_STATE_MAX_STATES) {
+            count++;
+        }
+    }
+    return count;
+}
+
+uint32_t fp_state_machine_count_events(const fp_state_machine_t* fsm)
+{
+    if (!fsm)
+        return 0;
+    return fsm->history_count;
+}
+
+fp_error_t fp_state_machine_save_snapshot(const fp_state_machine_t* fsm,
+                                           uint8_t* out, uint32_t* out_len)
+{
+    if (!fsm || !out || !out_len)
+        return FP_ERR_INVALID_PARAM;
+
+    uint32_t needed = 16 + fsm->history_count * 4;
+    if (*out_len < needed) {
+        *out_len = needed;
+        return FP_ERR_BUF_TOO_SMALL;
+    }
+
+    uint32_t pos = 0;
+    out[pos++] = (uint8_t)(fsm->current_state & 0xFF);
+    out[pos++] = (uint8_t)((fsm->current_state >> 8) & 0xFF);
+    out[pos++] = (uint8_t)((fsm->current_state >> 16) & 0xFF);
+    out[pos++] = (uint8_t)((fsm->current_state >> 24) & 0xFF);
+    out[pos++] = (uint8_t)(fsm->previous_state & 0xFF);
+    out[pos++] = (uint8_t)((fsm->previous_state >> 8) & 0xFF);
+    out[pos++] = (uint8_t)((fsm->previous_state >> 16) & 0xFF);
+    out[pos++] = (uint8_t)((fsm->previous_state >> 24) & 0xFF);
+    out[pos++] = fsm->active ? 1 : 0;
+    out[pos++] = fsm->error_state ? 1 : 0;
+    out[pos++] = (uint8_t)(fsm->history_count & 0xFF);
+    out[pos++] = (uint8_t)((fsm->history_count >> 8) & 0xFF);
+    out[pos++] = (uint8_t)(fsm->flags & 0xFF);
+    out[pos++] = (uint8_t)((fsm->flags >> 8) & 0xFF);
+    out[pos++] = (uint8_t)((fsm->flags >> 16) & 0xFF);
+    out[pos++] = (uint8_t)((fsm->flags >> 24) & 0xFF);
+
+    for (uint32_t i = 0; i < fsm->history_count && pos + 4 <= *out_len; i++) {
+        out[pos++] = (uint8_t)(fsm->event_history[i] & 0xFF);
+        out[pos++] = (uint8_t)((fsm->event_history[i] >> 8) & 0xFF);
+        out[pos++] = (uint8_t)((fsm->event_history[i] >> 16) & 0xFF);
+        out[pos++] = (uint8_t)((fsm->event_history[i] >> 24) & 0xFF);
+    }
+
+    *out_len = pos;
+    return FP_OK;
+}
+
+fp_error_t fp_state_machine_restore_snapshot(fp_state_machine_t* fsm,
+                                              const uint8_t* data, uint32_t length)
+{
+    if (!fsm || !data)
+        return FP_ERR_INVALID_PARAM;
+
+    if (length < 16)
+        return FP_ERR_BUF_TOO_SMALL;
+
+    uint32_t pos = 0;
+    fsm->current_state = (fp_state_id_t)data[pos] |
+                          ((fp_state_id_t)data[pos + 1] << 8) |
+                          ((fp_state_id_t)data[pos + 2] << 16) |
+                          ((fp_state_id_t)data[pos + 3] << 24);
+    pos += 4;
+
+    fsm->previous_state = (fp_state_id_t)data[pos] |
+                           ((fp_state_id_t)data[pos + 1] << 8) |
+                           ((fp_state_id_t)data[pos + 2] << 16) |
+                           ((fp_state_id_t)data[pos + 3] << 24);
+    pos += 4;
+
+    fsm->active = data[pos++] != 0;
+    fsm->error_state = data[pos++] != 0;
+
+    uint32_t hist_count = (uint32_t)data[pos] | ((uint32_t)data[pos + 1] << 8);
+    pos += 2;
+
+    fsm->flags = (uint32_t)data[pos] |
+                  ((uint32_t)data[pos + 1] << 8) |
+                  ((uint32_t)data[pos + 2] << 16) |
+                  ((uint32_t)data[pos + 3] << 24);
+    pos += 4;
+
+    fsm->history_count = 0;
+    for (uint32_t i = 0; i < hist_count && i < 16 && pos + 4 <= length; i++) {
+        fsm->event_history[i] = (fp_event_id_t)data[pos] |
+                                 ((fp_event_id_t)data[pos + 1] << 8) |
+                                 ((fp_event_id_t)data[pos + 2] << 16) |
+                                 ((fp_event_id_t)data[pos + 3] << 24);
+        pos += 4;
+        fsm->history_count++;
+    }
+
+    return FP_OK;
+}
+
+bool fp_state_machine_can_handle(const fp_state_machine_t* fsm, fp_event_id_t event)
+{
+    if (!fsm)
+        return false;
+
+    for (uint32_t i = 0; i < fsm->transition_count; i++) {
+        if (fsm->transitions[i].source == fsm->current_state &&
+            fsm->transitions[i].event == event) {
+            return true;
+        }
+    }
+
+    for (uint32_t i = 0; i < fsm->transition_count; i++) {
+        if (fsm->transitions[i].source == FP_STATE_MAX_STATES &&
+            fsm->transitions[i].event == event) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+void fp_state_machine_set_user_data(fp_state_machine_t* fsm, void* user_data)
+{
+    if (fsm)
+        fsm->user_data = user_data;
+}
+
+void* fp_state_machine_get_user_data(const fp_state_machine_t* fsm)
+{
+    return fsm ? fsm->user_data : NULL;
+}

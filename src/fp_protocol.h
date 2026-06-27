@@ -46,6 +46,13 @@ fp_error_t fp_protocol_handle_error(fp_protocol_context_t* ctx,
 uint32_t fp_protocol_get_header_size(uint16_t version_major, uint16_t version_minor);
 const char* fp_protocol_state_string(fp_protocol_state_t state);
 
+bool fp_protocol_is_error(const fp_protocol_context_t* ctx);
+bool fp_protocol_is_idle(const fp_protocol_context_t* ctx);
+fp_error_t fp_protocol_reset(fp_protocol_context_t* ctx, uint32_t session_id);
+uint32_t fp_protocol_pending_size(const fp_protocol_context_t* ctx);
+fp_error_t fp_protocol_flush_pending(fp_protocol_context_t* ctx,
+                                      uint8_t* output, uint32_t* output_len);
+
 #ifdef __cplusplus
 }
 #endif

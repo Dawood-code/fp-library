@@ -24,6 +24,11 @@ uint32_t fp_security_generate_nonce(void);
 bool fp_security_verify_integrity(const uint8_t* data, uint32_t length,
                                    const uint8_t* expected_hash);
 
+fp_error_t fp_security_set_key(const uint8_t* key, uint32_t key_len);
+uint32_t fp_security_get_key_length(void);
+bool fp_security_is_initialized(void);
+void fp_security_clear_contexts(void);
+
 #ifdef __cplusplus
 }
 #endif

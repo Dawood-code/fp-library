@@ -357,3 +357,72 @@ bool fp_tlv_parse_chain(const uint8_t* data, uint32_t length,
     fp_error_t err = fp_packet_parse_tlv_section(data, length, results, count);
     return err == FP_OK || err == FP_ERR_NOT_FOUND;
 }
+
+fp_error_t fp_packet_find_tlv(const fp_tlv_parsed_t* tlvs, uint32_t tlv_count,
+                               uint16_t tag, fp_tlv_parsed_t* result)
+{
+    if (!tlvs || !result)
+        return FP_ERR_INVALID_PARAM;
+
+    for (uint32_t i = 0; i < tlv_count; i++) {
+        if (tlvs[i].tag == tag) {
+            memcpy(result, &tlvs[i], sizeof(fp_tlv_parsed_t));
+            return FP_OK;
+        }
+    }
+    return FP_ERR_NOT_FOUND;
+}
+
+uint32_t fp_packet_count_tlvs_by_tag(const fp_tlv_parsed_t* tlvs, uint32_t tlv_count,
+                                      uint16_t tag)
+{
+    if (!tlvs) return 0;
+    uint32_t count = 0;
+    for (uint32_t i = 0; i < tlv_count; i++) {
+        if (tlvs[i].tag == tag) count++;
+    }
+    return count;
+}
+
+const char* fp_packet_frame_type_string(uint16_t frame_type)
+{
+    switch (frame_type) {
+    case FP_FRAME_CONTROL:   return "CONTROL";
+    case FP_FRAME_DATA:      return "DATA";
+    case FP_FRAME_STREAM:    return "STREAM";
+    case FP_FRAME_FRAGMENT:  return "FRAGMENT";
+    case FP_FRAME_SECURITY:  return "SECURITY";
+    case FP_FRAME_KEEPALIVE: return "KEEPALIVE";
+    case FP_FRAME_CONFIG:    return "CONFIG";
+    case FP_FRAME_ERROR:     return "ERROR";
+    default:                 return "UNKNOWN";
+    }
+}
+
+const char* fp_packet_tlv_type_string(uint16_t tag)
+{
+    switch (tag) {
+    case FP_TLV_NONE:         return "NONE";
+    case FP_TLV_PAYLOAD:      return "PAYLOAD";
+    case FP_TLV_SEGMENT:      return "SEGMENT";
+    case FP_TLV_SESSION_INFO: return "SESSION_INFO";
+    case FP_TLV_AUTH:         return "AUTH";
+    case FP_TLV_CERTIFICATE:  return "CERTIFICATE";
+    case FP_TLV_SIGNATURE:    return "SIGNATURE";
+    case FP_TLV_COMPRESSED:   return "COMPRESSED";
+    case FP_TLV_ENCRYPTED:    return "ENCRYPTED";
+    case FP_TLV_TIMESTAMP:    return "TIMESTAMP";
+    case FP_TLV_SEQUENCE:     return "SEQUENCE";
+    case FP_TLV_EXTENSION:    return "EXTENSION";
+    case FP_TLV_PADDING:      return "PADDING";
+    case FP_TLV_CONFIG_PARAM: return "CONFIG_PARAM";
+    case FP_TLV_HEARTBEAT:    return "HEARTBEAT";
+    case FP_TLV_REDIRECT:     return "REDIRECT";
+    default:                  return "UNKNOWN";
+    }
+}
+
+uint32_t fp_packet_frame_header_size(void)
+{
+    return sizeof(fp_frame_header_t);
+}

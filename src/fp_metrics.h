@@ -86,6 +86,16 @@ void fp_metrics_record_timeout(fp_metrics_collector_t* metrics);
 const char* fp_metrics_metric_name(const fp_metrics_collector_t* metrics, uint32_t id);
 uint32_t fp_metrics_metric_count(const fp_metrics_collector_t* metrics);
 
+void fp_metrics_snapshot(fp_metrics_collector_t* metrics, fp_metrics_collector_t* snapshot);
+void fp_metrics_compute_delta(const fp_metrics_collector_t* current,
+                               const fp_metrics_collector_t* previous,
+                               fp_metrics_collector_t* delta);
+double fp_metrics_calculate_avg(const fp_metrics_collector_t* metrics, uint32_t id);
+uint64_t fp_metrics_min(const fp_metrics_collector_t* metrics, uint32_t id);
+uint64_t fp_metrics_max(const fp_metrics_collector_t* metrics, uint32_t id);
+uint64_t fp_metrics_count(const fp_metrics_collector_t* metrics, uint32_t id);
+void fp_metrics_log_summary(const fp_metrics_collector_t* metrics, int log_level);
+
 #ifdef __cplusplus
 }
 #endif

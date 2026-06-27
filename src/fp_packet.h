@@ -20,6 +20,14 @@ bool fp_packet_process_flags(uint32_t flags, uint32_t* processed);
 
 uint32_t fp_packet_checksum_offset(const fp_frame_header_t* header);
 
+fp_error_t fp_packet_find_tlv(const fp_tlv_parsed_t* tlvs, uint32_t tlv_count,
+                               uint16_t tag, fp_tlv_parsed_t* result);
+uint32_t fp_packet_count_tlvs_by_tag(const fp_tlv_parsed_t* tlvs, uint32_t tlv_count,
+                                      uint16_t tag);
+const char* fp_packet_frame_type_string(uint16_t frame_type);
+const char* fp_packet_tlv_type_string(uint16_t tag);
+uint32_t fp_packet_frame_header_size(void);
+
 #ifdef __cplusplus
 }
 #endif

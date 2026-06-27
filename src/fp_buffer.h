@@ -17,6 +17,18 @@ void fp_buffer_reset(fp_buffer_t* buf);
 
 fp_error_t fp_buffer_ensure_capacity(fp_buffer_t* buf, uint32_t needed);
 
+fp_error_t fp_buffer_copy(fp_buffer_t* dest, const fp_buffer_t* src);
+fp_error_t fp_buffer_append(fp_buffer_t* dest, const fp_buffer_t* src);
+fp_error_t fp_buffer_advance(fp_buffer_t* buf, uint32_t count);
+fp_error_t fp_buffer_peek(const fp_buffer_t* buf, uint8_t* out, uint32_t length);
+fp_error_t fp_buffer_fill(fp_buffer_t* buf, uint8_t byte, uint32_t count);
+void fp_buffer_compact(fp_buffer_t* buf);
+uint32_t fp_buffer_capacity(const fp_buffer_t* buf);
+bool fp_buffer_empty(const fp_buffer_t* buf);
+uint8_t* fp_buffer_data_at(const fp_buffer_t* buf, uint32_t offset);
+bool fp_buffer_has_data(const fp_buffer_t* buf);
+uint32_t fp_buffer_offset(const fp_buffer_t* buf);
+
 #ifdef __cplusplus
 }
 #endif

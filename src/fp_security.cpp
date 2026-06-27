@@ -230,3 +230,51 @@ bool fp_security_verify_integrity(const uint8_t* data, uint32_t length,
 
     return computed == expected;
 }
+
+fp_error_t fp_security_set_key(const uint8_t* key, uint32_t key_len)
+{
+    if (!key || key_len == 0)
+        return FP_ERR_INVALID_PARAM;
+
+    fp_crypto_context_t* new_ctx = (fp_crypto_context_t*)calloc(1, sizeof(fp_crypto_context_t));
+    if (!new_ctx)
+        return FP_ERR_OUT_OF_MEMORY;
+
+    fp_error_t err = fp_crypto_init_context(new_ctx, key, key_len, 0);
+    if (err != FP_OK) {
+        free(new_ctx);
+        return err;
+    }
+
+    if (g_current_ctx) {
+        fp_crypto_free_context(g_current_ctx);
+        free(g_current_ctx);
+    }
+    g_current_ctx = new_ctx;
+    return FP_OK;
+}
+
+uint32_t fp_security_get_key_length(void)
+{
+    return g_current_ctx ? g_current_ctx->key_length : 0;
+}
+
+bool fp_security_is_initialized(void)
+{
+    return g_current_ctx && g_current_ctx->initialized;
+}
+
+void fp_security_clear_contexts(void)
+{
+    if (g_current_ctx) {
+        fp_crypto_free_context(g_current_ctx);
+        free(g_current_ctx);
+        g_current_ctx = NULL;
+    }
+    if (g_pending_ctx) {
+        fp_crypto_free_context(g_pending_ctx);
+        free(g_pending_ctx);
+        g_pending_ctx = NULL;
+    }
+    g_nonce_counter = 0;
+}

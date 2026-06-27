@@ -20,6 +20,13 @@ fp_error_t fp_stream_merge_chunks(fp_stream_chunk_t* base, const fp_stream_chunk
 fp_stream_chunk_t* fp_stream_find_chunk(uint32_t session_id, uint32_t sequence);
 void fp_stream_purge_session(uint32_t session_id);
 
+uint32_t fp_stream_count_chunks(uint32_t session_id);
+uint32_t fp_stream_total_chunks(void);
+uint32_t fp_stream_count_sessions(void);
+void fp_stream_defragment(fp_stream_chunk_t* chunk);
+uint32_t fp_stream_available_data(uint32_t session_id);
+bool fp_stream_has_gaps(uint32_t session_id, uint32_t stream_id);
+
 #ifdef __cplusplus
 }
 #endif

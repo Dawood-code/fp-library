@@ -251,3 +251,53 @@ fp_error_t fp_protocol_process_frame(fp_protocol_context_t* ctx,
     fp_free_parsed_frame(&frame);
     return err;
 }
+
+bool fp_protocol_is_error(const fp_protocol_context_t* ctx)
+{
+    return !ctx || ctx->state == FP_PROTO_ERROR;
+}
+
+bool fp_protocol_is_idle(const fp_protocol_context_t* ctx)
+{
+    return ctx && ctx->state == FP_PROTO_IDLE;
+}
+
+fp_error_t fp_protocol_reset(fp_protocol_context_t* ctx, uint32_t session_id)
+{
+    if (!ctx)
+        return FP_ERR_INVALID_PARAM;
+
+    fp_protocol_shutdown(ctx);
+    return fp_protocol_init(ctx, session_id);
+}
+
+uint32_t fp_protocol_pending_size(const fp_protocol_context_t* ctx)
+{
+    return ctx ? ctx->pending_length : 0;
+}
+
+fp_error_t fp_protocol_flush_pending(fp_protocol_context_t* ctx,
+                                      uint8_t* output, uint32_t* output_len)
+{
+    if (!ctx || !output || !output_len)
+        return FP_ERR_INVALID_PARAM;
+
+    if (*output_len < ctx->pending_length) {
+        *output_len = ctx->pending_length;
+        return FP_ERR_BUF_TOO_SMALL;
+    }
+
+    if (ctx->pending_length > 0 && ctx->pending_buffer) {
+        memcpy(output, ctx->pending_buffer, ctx->pending_length);
+        *output_len = ctx->pending_length;
+
+        free(ctx->pending_buffer);
+        ctx->pending_buffer = NULL;
+        ctx->pending_length = 0;
+        ctx->pending_capacity = 0;
+    } else {
+        *output_len = 0;
+    }
+
+    return FP_OK;
+}
