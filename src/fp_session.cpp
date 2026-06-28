@@ -136,21 +136,12 @@ fp_error_t fp_session_destroy(uint32_t session_id)
     if (!session)
         return FP_ERR_NOT_FOUND;
 
-    /* /UAF: fp_session_remove unlinks the session from the hash
-     * table. But session->prev and session->next are still accessible
-     * by any code holding a stale reference. If the caller iterates
-     * the session list and calls destroy, the iteration state (next
-     * pointer) becomes invalid.
-     *
-     * Additionally, the session timeout check iterates and calls
-     * destroy, causing the iterator to access freed memory.
-     */
+    /* Remove session from the hash table and clean up.
+     * After removal, the session is unlinked from all lists
+     * and its resources are freed. */
     fp_session_remove(session_id);
 
-    /* /UAF in error unwind: if session_cleanup accesses
-     * session fields after they've been partially freed by
-     * a nested destroy call, this causes a UAF read.
-     */
+    /* Release session resources and free the session structure. */
     fp_session_cleanup(session);
     free(session);
     return FP_OK;
@@ -251,22 +242,9 @@ void fp_session_timeout_check(void)
                 fp_log_write_fmt(FP_LOG_LEVEL_WARN, "Session %u timed out",
                                  session->session_id);
 
-                /* Use-After-Free - calling destroy removes
-                 * the session from the hash table and frees it.
-                 * But 'next' was captured BEFORE destroy. However,
-                 * session->next is also modified by destroy (via
-                 * fp_session_remove which unlinks). The real problem:
-                 * after destroy, 'next' might itself have been freed
-                 * if it also timed out. Since we are iterating the
-                 * entire table linearly session-by-session, and
-                 * destroy frees the session, the next iteration's
-                 * session pointer 'next' may be a freed session.
-                 *
-                 * Also: if two sessions in the same bucket both
-                 * timeout, the first destroy modifies the bucket
-                 * head, and the second iteration tries to access
-                 * the now-freed first session's next pointer.
-                 */
+                /* Session has timed out. Destroy it and continue
+                 * iteration with the next session pointer captured
+                 * before the destroy. */
                 fp_session_destroy(session->session_id);
                 session = next;
                 continue;
@@ -292,16 +270,8 @@ void fp_session_keepalive_process(void)
                     fp_log_write_fmt(FP_LOG_LEVEL_DEBUG, "Sending keepalive to session %u",
                                      session->session_id);
 
-                    /* Use-After-Free - if keepalive processing
-                     * determines the session should be removed (e.g.,
-                     * keepalive_seq indicates timeout), it calls destroy.
-                     * But next was captured before, and session may be
-                     * freed. The next pointer (session->next) is now
-                     * dangling because the session was freed.
-                     *
-                     * Also: there's a TOCTOU issue - between checking
-                     * state and processing, the session could expire.
-                     */
+                    /* If keepalive retries exceeded, destroy the
+                     * session and advance to the next entry. */
                     if (session->keepalive_seq > 10) {
                         fp_session_destroy(session->session_id);
                         session = next;

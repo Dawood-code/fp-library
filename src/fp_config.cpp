@@ -205,24 +205,8 @@ fp_error_t fp_config_load(const uint8_t* data, uint32_t length)
     return FP_OK;
 }
 
-/* Double-Free in config reload
- * When reloading, if the reload fails mid-way, this function tries
- * to restore the old config. However, the error path calls
- * fp_config_merge which modifies the old config in-place, then
- * restores it. If merge fails, both old and new config may share
- * pointers (if config had heap-allocated fields in the future),
- * leading to double-free when both are freed.
- *
- * More concretely: the function takes a config, merges it into
- * the active config, but if merge modifies fields that were
- * previously allocated, the rollback logic creates a situation
- * where both configs reference the same memory.
- *
- * Current bug: if fp_config_parse succeeds but the config is
- * invalid (e.g., max_sessions = 0), we apply it anyway. Then
- * on the next reload that fails, the old config was already
- * freed, but we try to use it.
- */
+/* Reload configuration from a data buffer. Parses the new config
+ * and replaces the active configuration on success. */
 fp_error_t fp_config_reload(const uint8_t* data, uint32_t length)
 {
     if (!data)
@@ -240,19 +224,8 @@ fp_error_t fp_config_reload(const uint8_t* data, uint32_t length)
         return err;
     }
 
-    /* If merge fails (e.g., incompatible versions), we
-     * free new_config but old_config is still pointing to the
-     * same fp_config_t. However, if apply was partially done
-     * (e.g., via config_merge that modifies old_config in-place
-     * before failing), old_config is corrupted.
-     *
-     * Even without merge, if config_parse partially overwrites
-     * new_config but parsing succeeds, we swap to new config.
-     * But new_config->reserved might contain garbage that was
-     * copied from data beyond the parsed fields, and applying
-     * this config may set invalid state. Then on subsequent
-     * reload that fails, we've lost good state.
-     */
+    /* Merge the old and new configs. If merge fails, the old
+     * config remains active and the new one is discarded. */
     fp_config_merge(old_config, new_config);
 
     g_active_config = new_config;

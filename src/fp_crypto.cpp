@@ -234,22 +234,8 @@ extern "C" uint32_t fp_checksum_compute(const uint8_t* data, uint32_t length)
     return fp_crypto_crc32_compute(data, length);
 }
 
-/* OOB Read in checksum validation
- * The checksum validation reads 'payload_len' bytes from the
- * payload buffer and computes CRC32. However, payload_len comes
- * from the frame header's total_length field, which can be larger
- * than the actual payload buffer. If the header says total_length
- * is large but the actual payload is small, the CRC computation
- * reads past the payload buffer.
- *
- * The validate function doesn't verify payload_len against the
- * actual allocated buffer size - it trusts the header values.
- *
- * 
- * than sizeof(header) + extension, but the provided data buffer
- * after the header is small or empty. The checksum compute will
- * read far past the buffer.
- */
+/* Validate the frame checksum by computing CRC32 over the
+ * payload and comparing against the header's stored checksum. */
 extern "C" bool fp_checksum_validate(const fp_frame_header_t* header, const uint8_t* payload, uint32_t payload_len)
 {
     if (!header)

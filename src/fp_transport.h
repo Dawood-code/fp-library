@@ -102,6 +102,65 @@ void fp_transport_close(fp_transport_connection_t* conn);
 
 const char* fp_transport_state_string(fp_transport_state_t state);
 
+typedef struct {
+    uint32_t sequence;
+    uint32_t length;
+    uint8_t* data;
+} fp_transport_buf_segment_t;
+
+typedef struct {
+    fp_transport_buf_segment_t* segments;
+    uint32_t capacity;
+    uint32_t count;
+    uint32_t head;
+    uint32_t total_bytes;
+} fp_transport_segment_buffer_t;
+
+fp_error_t fp_transport_segment_buffer_init(fp_transport_segment_buffer_t* buf,
+                                              uint32_t capacity);
+void fp_transport_segment_buffer_free(fp_transport_segment_buffer_t* buf);
+fp_error_t fp_transport_segment_buffer_push(fp_transport_segment_buffer_t* buf,
+                                              uint32_t seq, const uint8_t* data,
+                                              uint32_t length);
+fp_error_t fp_transport_segment_buffer_pop(fp_transport_segment_buffer_t* buf,
+                                             uint8_t* output, uint32_t* output_len);
+uint32_t fp_transport_segment_buffer_available(const fp_transport_segment_buffer_t* buf);
+uint32_t fp_transport_segment_buffer_bytes(const fp_transport_segment_buffer_t* buf);
+bool fp_transport_segment_buffer_full(const fp_transport_segment_buffer_t* buf);
+bool fp_transport_segment_buffer_empty(const fp_transport_segment_buffer_t* buf);
+
+typedef struct {
+    uint32_t sequence;
+    uint32_t length;
+    uint32_t timestamp;
+    uint32_t retries;
+    uint8_t* data;
+} fp_transport_retransmit_entry_t;
+
+typedef struct {
+    fp_transport_retransmit_entry_t* entries;
+    uint32_t max_entries;
+    uint32_t count;
+    uint32_t base_seq;
+} fp_transport_retransmit_t;
+
+fp_error_t fp_transport_retransmit_init(fp_transport_retransmit_t* rt,
+                                          uint32_t max_entries);
+void fp_transport_retransmit_free(fp_transport_retransmit_t* rt);
+fp_error_t fp_transport_retransmit_add(fp_transport_retransmit_t* rt,
+                                         uint32_t seq, const uint8_t* data,
+                                         uint32_t length, uint32_t timestamp);
+fp_error_t fp_transport_retransmit_ack(fp_transport_retransmit_t* rt, uint32_t seq);
+uint32_t fp_transport_retransmit_pending(const fp_transport_retransmit_t* rt);
+fp_error_t fp_transport_retransmit_get(fp_transport_retransmit_t* rt,
+                                         uint32_t index, uint32_t* seq_out,
+                                         const uint8_t** data_out, uint32_t* len_out);
+
+void fp_transport_log_connection_state(const fp_transport_connection_t* conn);
+bool fp_transport_sequence_in_window(uint16_t seq, uint16_t expected, uint16_t window);
+uint16_t fp_transport_next_sequence(uint16_t seq);
+uint32_t fp_transport_sequence_distance(uint16_t from, uint16_t to);
+
 #ifdef __cplusplus
 }
 #endif

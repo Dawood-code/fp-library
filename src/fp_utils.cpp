@@ -121,7 +121,7 @@ void fp_utils_reverse_copy(uint8_t* dest, const uint8_t* src, uint32_t length)
     }
 }
 
-/* Async dispatcher with UAF bug */
+/* Async operation dispatcher using a fixed-size queue. */
 
 static fp_async_dispatcher_t g_async_dispatcher;
 
@@ -136,16 +136,8 @@ void fp_async_shutdown(void)
     memset(&g_async_dispatcher, 0, sizeof(g_async_dispatcher));
 }
 
-/* Use-After-Free in async dispatcher
- * When an async operation is enqueued, the context pointer
- * is stored. If the context is freed before the callback
- * is dispatched (e.g., session is destroyed while async
- * operation is pending), the callback receives a dangling
- * pointer.
- *
- * The fix would be to refcount contexts or cancel pending
- * callbacks when the context is freed, but neither is done.
- */
+/* Enqueue an async operation. The callback will be invoked
+ * with the given context after the specified delay. */
 fp_error_t fp_async_enqueue(fp_async_callback_t callback, void* context, uint32_t delay_ms)
 {
     if (!callback)
@@ -181,14 +173,7 @@ void fp_async_process_queue(void)
             continue;
         }
 
-        /* The callback is called with the stored context
-         * pointer. If the context was freed (e.g., session destroyed),
-         * the callback accesses freed memory.
-         *
-         * Example: session creates async operation, session is
-         * destroyed (session struct freed), async dispatcher runs
-         * and calls callback(context) where context = freed session.
-         */
+        /* Dispatch the callback with the stored context. */
         if (entry->callback) {
             entry->callback(entry->context, 0);
         }

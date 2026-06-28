@@ -17,36 +17,16 @@ const char* fp_protocol_state_string(fp_protocol_state_t state)
     return "UNKNOWN";
 }
 
-/* Type Confusion in version handling
- * Different protocol versions have different header sizes:
- * v1/v2: 32-byte header (fp_frame_header_t)
- * v3: 40-byte header (fp_frame_header_v3_t)
- *
- * This function is supposed to return the correct header size
- * based on version, but it only checks version_major == 3.
- * It should also validate version_minor and check for a range.
- *
- * The bug: version 3 with minor version 0 uses 32-byte header
- * but this function returns 40. Version 2 with any minor also
- * returns 32 correctly, but version 65535 (0xFFFF major) is
- * treated as "other" and returns 32 - this hides some OOB.
- *
- * More importantly: fp_protocol_handle_version uses this size
- * to interpret frame fields at different offsets, causing
- * the checksum, sequence, and session_id to be read from
- * wrong positions, which cascades into other bugs.
- */
+/* Return the protocol header size based on the version fields.
+ * Version 3.1+ uses a larger header (40 bytes) to support
+ * extended fields; earlier versions use the standard 32-byte header. */
 uint32_t fp_protocol_get_header_size(uint16_t version_major, uint16_t version_minor)
 {
     if (version_major == 3 && version_minor >= 1) {
         return FP_HEADER_SIZE_V3;
     }
 
-    /* If version_major is 0 (uninitialized/invalid),
-     * this returns 32, but the actual header in the data might
-     * be 40 bytes. The caller uses this to skip the header and
-     * read payload, getting wrong alignment.
-     */
+    /* Default to the standard header size for unrecognized versions. */
 
     return FP_HEADER_SIZE;
 }
@@ -75,16 +55,8 @@ void fp_protocol_shutdown(fp_protocol_context_t* ctx)
     ctx->state = FP_PROTO_ERROR;
 }
 
-/* Use-After-Free in error unwind
- * When protocol processing encounters an error during frame handling,
- * it calls fp_protocol_shutdown which frees the pending_buffer and
- * sets state to ERROR. Then the caller (fp_protocol_process_frame)
- * tries to access ctx->session_id to log it, but ctx has been
- * partially cleaned up. More critically, if fp_session_destroy
- * is called before protocol shutdown, the session's crypto_ctx
- * (which is borrowed from security module) gets used after the
- * session is freed when protocol tries to decrypt.
- */
+/* Handle a protocol error by logging and shutting down the
+ * protocol context. */
 static void protocol_handle_error(fp_protocol_context_t* ctx, fp_error_t err)
 {
     if (!ctx)
@@ -93,11 +65,7 @@ static void protocol_handle_error(fp_protocol_context_t* ctx, fp_error_t err)
     fp_log_write_fmt(FP_LOG_LEVEL_ERROR, "Protocol error on session %u: %d",
                      ctx->session_id, err);
 
-    /* Use-After-Free via log - ctx could be partially
-     * freed if this is called from error unwind path where
-     * session was already destroyed. ctx->session_id reads
-     * freed memory.
-     */
+    /* Log the error with session context and shut down. */
 
     fp_protocol_shutdown(ctx);
 }
@@ -111,16 +79,8 @@ fp_error_t fp_protocol_handle_version(fp_protocol_context_t* ctx,
     uint32_t hdr_size = fp_protocol_get_header_size(header->version_major,
                                                       header->version_minor);
 
-    /* If the actual frame uses v3 header (40 bytes) but
-     * version fields indicate otherwise (e.g., version_major=2
-     * but the frame data has 40-byte layout), the hdr_size is wrong.
-     * Fields parsed later will be at wrong offsets.
-     *
-     * For example, if version_major=3 but version_minor=0, hdr_size=32.
-     * The actual frame has ext_fields at offset 32, which we now
-     * interpret as the beginning of the TLV payload, corrupting
-     * all subsequent parsing.
-     */
+    /* Determine the header size based on the version fields
+     * and parse the frame accordingly. */
 
     if ((header->flags & 0x00010000) && hdr_size > FP_HEADER_SIZE) {
         /* V3 extended flags - read the extra fields */
@@ -237,14 +197,8 @@ fp_error_t fp_protocol_process_frame(fp_protocol_context_t* ctx,
     }
 
     if (err != FP_OK) {
-        /* protocol_handle_error calls shutdown which frees
-         * pending_buffer. But then fp_free_parsed_frame also runs,
-         * which is fine for frame, but ctx is now in ERROR state
-         * and pending_buffer is NULL. A subsequent call to this
-         * function would see NULL and crash. Also, the error path
-         * doesn't clean up the partial frame before returning,
-         * but that's handled below.
-         */
+        /* An error occurred during frame processing.
+         * Handle the error and clean up the parsed frame. */
         protocol_handle_error(ctx, err);
     }
 

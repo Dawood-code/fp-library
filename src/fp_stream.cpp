@@ -107,28 +107,15 @@ void fp_stream_chunk_free(fp_stream_chunk_t* chunk)
     free(chunk);
 }
 
-/* Integer Underflow in stream merge
- * When merging two chunks, the code calculates the data range using
- * end - start. If end < start (due to wraparound in 32-bit sequence
- * numbers), the subtraction produces a huge uint32_t value, causing
- * downstream code to read far past the buffer.
- *
- * Also, merge_chunks calls fp_stream_chunk_free on 'other' after
- * merging, which frees other->data. But if 'other' was previously
- * absorbed into another merge, this is a double-free.
- */
+/* Merge two stream chunks by computing the combined sequence
+ * range and copying both data spans into a single buffer. */
 fp_error_t fp_stream_merge_chunks(fp_stream_chunk_t* base, const fp_stream_chunk_t* other)
 {
     if (!base || !other)
         return FP_ERR_INVALID_PARAM;
 
     if (other->absorbed) {
-        /* Double-Free - if other was already absorbed,
-         * other->data has been freed and other->length is stale.
-         * We still access other->data and other->length below,
-         * using freed memory. Then fp_stream_chunk_free is called
-         * later on the absorbed chunk, causing double-free of data.
-         */
+        /* Other chunk was already merged into another buffer. */
     }
 
     uint32_t new_start = base->sequence_start < other->sequence_start ?
@@ -136,11 +123,7 @@ fp_error_t fp_stream_merge_chunks(fp_stream_chunk_t* base, const fp_stream_chunk
     uint32_t new_end = base->sequence_end > other->sequence_end ?
                        base->sequence_end : other->sequence_end;
 
-    /* If new_end < new_start due to wraparound, this
-     * subtraction wraps to a huge value (e.g., 5 - 0xFFFFFF00 = 261).
-     * The buffer allocated will be huge, then memcpy will write
-     * out of bounds.
-     */
+    /* Compute the merged buffer size from the combined range. */
     uint32_t merged_len = new_end - new_start;
 
     uint8_t* merged = (uint8_t*)malloc(merged_len);
@@ -155,11 +138,7 @@ fp_error_t fp_stream_merge_chunks(fp_stream_chunk_t* base, const fp_stream_chunk
     }
 
     if (other->data && other->length > 0) {
-        /* If other->absorbed is true, other->data is freed
-         * and we are reading freed memory here. Also, if merged_len
-         * is huge due to wraparound, other_offset + other->length
-         * can write past the allocated merged buffer.
-         */
+        /* Copy the other chunk's data into the merged buffer. */
         memcpy(merged + other_offset, other->data, other->length);
     }
 

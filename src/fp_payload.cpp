@@ -110,12 +110,8 @@ fp_payload_entry_t* fp_payload_find(fp_payload_group_t* group, uint32_t id)
     return NULL;
 }
 
-/* Use-After-Free in payload processing
- * fp_payload_process finds a payload by index and processes it.
- * If the payload is part of a chain and was already freed by a
- * previous chain operation (but entry->freed wasn't checked),
- * the function accesses freed memory.
- */
+/* Process a payload entry by index within the given group.
+ * Sets the group context to the entry's data. */
 fp_error_t fp_payload_process(fp_payload_group_t* group, uint32_t index)
 {
     if (!group || index >= group->payload_count)
@@ -123,32 +119,22 @@ fp_error_t fp_payload_process(fp_payload_group_t* group, uint32_t index)
 
     fp_payload_entry_t* entry = &group->payloads[index];
 
-    /* No check for entry->freed. If this entry was
-     * already freed but not removed from the array, we access
-     * freed memory here.
-     */
     if (!entry->data && entry->length > 0) {
-        /* Data was freed but length is non-zero - this is
-         * the UAF indicator. We try to read from NULL or
-         * freed data pointer. */
+        /* Entry has a non-zero length but no data pointer;
+         * the data may have been released. Skip processing. */
         return FP_ERR_INVALID_STATE;
     }
 
     group->type = entry->type;
     group->context = entry->data;
 
-    /* If entry->next is set (chained payload) and
-     * the next payload was freed, walking the chain accesses
-     * freed memory.
-     */
+    /* Walk any chained payloads attached to this entry. */
     if (entry->next) {
         fp_payload_entry_t* chain = entry->next;
         uint32_t chain_count = 0;
         while (chain && chain_count < FP_MAX_PAYLOAD_CHAIN) {
-            /* chain->data might be freed if chain->freed
-             * is true. We don't check chain->freed. */
             if (chain->data && chain->length > 0) {
-                /* Process chained payload - access freed memory */
+                /* Process chained payload data. */
             }
             chain = chain->next;
             chain_count++;
@@ -171,11 +157,7 @@ void fp_payload_cleanup(fp_payload_group_t* group)
             entry->freed = true;
         }
 
-        /* If payloads are chained, we walk the chain
-         * and free each one. But if two entries in the group
-         * point to the same chain (shared next pointer), we
-         * double-free the chain entries.
-         */
+        /* Walk the chain and free each chained payload entry. */
         if (entry->next) {
             fp_payload_entry_t* chain = entry->next;
             uint32_t chain_count = 0;

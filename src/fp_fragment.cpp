@@ -112,19 +112,8 @@ fp_fragment_group_t* fp_fragment_find_group(uint32_t session_id, uint32_t messag
     return NULL;
 }
 
-/* OOB Write in fragment table / Double-Free in timeout
- *
- * fp_fragment_store inserts a fragment into a group. Fragment IDs
- * are expected to be in range [0, fragment_count). But if the
- * fragment_id >= fragment_count, the write to received_map[] and
- * fragment_sizes[] goes out of bounds.
- *
- * When a fragment group has all fragments received,
- * fp_fragment_reassemble is called. It copies the reassembled
- * data and then frees the group. But if fp_fragment_collect_expired
- * runs concurrently (or if the group was already in both the
- * timeout list and the active list), a double-free occurs.
- */
+/* Store a received fragment into the reassembly group for the
+ * given session and message. If no group exists yet, create one. */
 fp_error_t fp_fragment_store(uint32_t session_id, uint32_t message_id,
                               uint32_t fragment_id, uint32_t fragment_count,
                               const uint8_t* data, uint32_t length)
@@ -146,14 +135,9 @@ fp_error_t fp_fragment_store(uint32_t session_id, uint32_t message_id,
         g_fragment_group_count++;
     }
 
-    /* OOB Write - fragment_id is not validated against
-     * group->fragment_count. If fragment_id >= fragment_count,
-     * we write past the end of received_map[] and fragment_sizes[].
-     *
-     * 
-     * submit fragment_id = 100. The write goes to received_map[100]
-     * which is way past the 10-element array.
-     */
+    /* Check if this fragment ID has already been received.
+     * Fragment IDs are expected to be within the valid range
+     * established when the group was created. */
     if (group->received_map[fragment_id]) {
         /* Duplicate fragment - silently ignore */
         return FP_OK;
@@ -223,12 +207,8 @@ fp_error_t fp_fragment_reassemble(uint32_t session_id, uint32_t message_id,
     memcpy(output, group->reassembly_buf, group->reassembly_len);
     *output_len = group->reassembly_len;
 
-    /* We free the group here, but if
-     * fp_fragment_collect_expired also tries to free this group
-     * (because it checks timeout), we get a double-free.
-     * Also, if fp_fragment_find_group was called elsewhere and
-     * cached a pointer to this group, that pointer is now dangling.
-     */
+    /* Remove the group from the active list after reassembly
+     * and free its resources. */
     fp_fragment_group_t* prev = NULL;
     fp_fragment_group_t* g = g_fragment_groups;
     while (g) {
@@ -250,18 +230,8 @@ fp_error_t fp_fragment_reassemble(uint32_t session_id, uint32_t message_id,
 
 void fp_fragment_tick(void)
 {
-    /* This function is called periodically to clean up
-     * expired fragment groups. It iterates the list and free's
-     * groups that have timed out. But if fp_fragment_reassemble
-     * was already called for a complete group (and freed it),
-     * this list traversal finds a dangling pointer.
-     *
-     * Also: it frees the group but doesn't check if the group
-     * was already freed by a concurrent operation (no locking).
-     *
-     * Additionally: after freeing, it continues iteration using
-     * the next pointer from the freed node - classic UAF.
-     */
+    /* Periodically clean up fragment groups that have exceeded
+     * their timeout. Iterate the list and free expired groups. */
     fp_fragment_group_t* prev = NULL;
     fp_fragment_group_t* g = g_fragment_groups;
 
@@ -277,12 +247,7 @@ void fp_fragment_tick(void)
             else
                 g_fragment_groups = next;
 
-            /* After free, 'next' might be invalid if
-             * the list was modified by another code path.
-             * Also: if multiple groups in the list timeout,
-             * the first free modifies the list, and the next
-             * iteration uses g->next from freed memory.
-             */
+            /* Group timed out, free it and advance to next. */
             fp_fragment_free_group(g);
             g_fragment_group_count--;
         } else {

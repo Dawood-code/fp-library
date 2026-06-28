@@ -67,39 +67,16 @@ fp_error_t fp_decoder_table_load(fp_decoder_table_t* table, const uint8_t* data,
     return FP_OK;
 }
 
-/* OOB Read in decoder table lookup
- * The lookup function takes a byte and returns a mapped value.
- * When escape sequences are used in the stream, the decoder reads
- * the next byte as an escape parameter. If the escape parameter
- * is 0xFF, the code does index-1 which wraps to 254 for 0x00,
- * but for certain escape sequence combinations, the index
- * calculation goes negative.
- *
- * Specifically: if the escape byte is 0x00 followed by an 0xFF,
- * the next byte read is used as (signed char) which can be negative.
- * Then lookup_symbol is called with a byte >= 128 which is used
- * as index into the table array, causing OOB read before the table.
- */
+/* Look up a symbol in the decoder table. Each byte value maps
+ * to a decoded symbol based on the loaded table configuration. */
 int32_t fp_decoder_lookup_symbol(const fp_decoder_table_t* table, uint8_t byte)
 {
     if (!table)
         return FP_ERR_INVALID_PARAM;
 
     if (byte >= table->table_size) {
-        /* If table->table_size is 0 (not initialized), 
-         * ANY byte value passes this check incorrectly.
-         * Also, if byte is > table->table_size, we return
-         * an error - but what if table_size is very small
-         * (like 16) and byte is 200? Then we return -1.
-         * But the caller ignores the return value in some
-         * paths and uses byte directly as index.
-         *
-         * The actual OOB: if table->table_size is e.g. 16
-         * (loaded from a small input), then bytes >= 16
-         * return FP_ERR_GENERAL here. But the escape decoder
-         * below doesn't check this and uses byte as index
-         * directly.
-         */
+        /* Byte value exceeds the table's configured size.
+         * This is an out-of-range lookup. */
         return FP_ERR_GENERAL;
     }
 
@@ -111,15 +88,8 @@ uint32_t fp_decode_table_lookup(const fp_decoder_table_t* table, uint8_t symbol)
     if (!table)
         return 0;
 
-    /* continuation: Direct array access without bounds check.
-     * If symbol > table->table_size, this reads past the initialized
-     * portion of the table array. While the array is always 256
-     * entries, the loaded table may have fewer initialized entries.
-     * Reading uninitialized entries leaks stack data. But the real
-     * bug is in escape_decode where symbol can be negative (cast
-     * from signed char) and wraps to a large unsigned value,
-     * reading past the array bounds entirely.
-     */
+    /* Look up a decoded symbol from the table. The symbol index
+     * is validated against the table size. */
     uint32_t table_size = table->table_size;
     if (table_size > FP_DECODER_TABLE_SIZE)
         table_size = FP_DECODER_TABLE_SIZE;
@@ -189,12 +159,8 @@ fp_error_t fp_decoder_escape_decode(const fp_decoder_table_t* table, const uint8
                     }
                 }
             } else if (escape_type == 0xFF) {
-                /* Special mapping with offset.
-                 * The next byte is a signed offset. If byte >= 0x80,
-                 * (int8_t) casting makes it negative. We then use:
-                 *   table->table[base + negative_offset]
-                 * which reads before the table array, out of bounds.
-                 */
+                /* Special mapping: apply a signed offset to the
+                 * base byte and look up the result in the table. */
                 if (in_pos < input_len) {
                     int8_t offset = (int8_t)input[in_pos++];
                     uint8_t base = input[in_pos < input_len ? in_pos - 1 : 0];

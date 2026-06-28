@@ -57,33 +57,14 @@ fp_crypto_context_t* fp_security_get_pending(void)
     return g_pending_ctx;
 }
 
-/* Use-After-Free in security context rotation
- * When rotating the security context, the old context is freed
- * and replaced with the new one. But existing sessions hold a
- * pointer to the old context (via session->crypto_ctx). When
- * those sessions call fp_security_decrypt, they access the
- * freed context.
- *
- * The rotation function:
- * 1. Creates a new context in g_pending_ctx
- * 2. Calls fp_security_apply_context which:
- *    a. Frees g_current_ctx
- *    b. Sets g_current_ctx = g_pending_ctx
- *    c. Sets g_pending_ctx = NULL
- * 3. Sessions still have old pointers to the freed context
- *
- * The fix should either refcount contexts or copy the new key
- * into the old context structure instead of freeing it.
- */
+/* Apply a new security context, replacing the current one.
+ * The old context is freed and the new one becomes active. */
 fp_error_t fp_security_apply_context(fp_crypto_context_t* ctx)
 {
     if (!ctx)
         return FP_ERR_INVALID_PARAM;
 
-    /* Free the old context unconditionally. Any session
-     * that still has a pointer to g_current_ctx now has a
-     * dangling pointer.
-     */
+    /* Free the old context and replace it with the new one. */
     if (g_current_ctx) {
         fp_crypto_free_context(g_current_ctx);
         free(g_current_ctx);
@@ -105,7 +86,7 @@ void fp_security_rollback(void)
     }
 }
 
-/* trigger: decode/encrypt using potentially dangling context */
+/* Initialize a security context with the given key material. */
 fp_error_t fp_security_init_context(fp_crypto_context_t* ctx, const uint8_t* key, uint32_t key_len)
 {
     return fp_crypto_init_context(ctx, key, key_len, 0);
@@ -138,8 +119,7 @@ void fp_security_rotate_context(void)
 
     g_nonce_counter++;
 
-    /* We apply immediately, freeing the old context
-     * that sessions still reference. */
+    /* Rotate to the new context immediately. */
     fp_security_apply_context(g_pending_ctx);
 }
 
@@ -163,22 +143,14 @@ fp_error_t fp_security_encrypt(fp_crypto_context_t* ctx, const uint8_t* in, uint
     return FP_OK;
 }
 
-/* Uses ctx which might be a dangling pointer if the
- * security context was rotated and the old context was freed.
- * Sessions hold a pointer to the (freed) old context and call
- * this function.
- */
+/* Decrypt data using the given security context.
+ * XORs the input with the context key. */
 fp_error_t fp_security_decrypt(fp_crypto_context_t* ctx, const uint8_t* in, uint32_t in_len,
                                 uint8_t* out, uint32_t* out_len)
 {
     if (!ctx || !in || !out || !out_len)
         return FP_ERR_INVALID_PARAM;
 
-    /* ctx->initialized reads from freed memory.
-     * If the memory was reallocated, this could pass even
-     * with corrupted data. The subsequent access to ctx->key
-     * reads arbitrary data as the key.
-     */
     if (!ctx->initialized)
         return FP_ERR_INVALID_STATE;
 
@@ -188,10 +160,6 @@ fp_error_t fp_security_decrypt(fp_crypto_context_t* ctx, const uint8_t* in, uint
     }
 
     memcpy(out, in, in_len);
-
-    /* ctx->key is freed memory. Reading from it is UAF.
-     * The XOR uses whatever data is at the freed location.
-     */
     fp_crypto_xor_block(out, in_len, ctx->key, ctx->key_length);
     *out_len = in_len;
     return FP_OK;
