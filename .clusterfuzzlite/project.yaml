@@ -1,8 +1,5 @@
-homepage: "https://github.com/eman2005fatima/fp-library"
 language: c++
 primary_contact: "security@fp-library.dev"
-auto_ccs:
-  - "maintainers@fp-library.dev"
 sanitizers:
   - address
   - undefined
